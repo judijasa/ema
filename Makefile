@@ -13,7 +13,7 @@ REPO_PATH = $(CURDIR)
 REPO_VAR = $(REPO_PATH)/var
 REPO_LOG = $(REPO_VAR)/log
 
-.PHONY: help dev-init _dev-assert-nix _dev-init _dev-create-dirs
+.PHONY: help dev-init _dev-assert-nix _dev-init _dev-create-dirs _dev-init-git-hooks
 
 help:
 	@echo "Available initialization targets:"
@@ -27,8 +27,11 @@ _dev-assert-nix:
 		exit 1; \
 	fi
 
-_dev-init: _dev-create-dirs
+_dev-init: _dev-init-git-hooks _dev-create-dirs
 	@echo "Developer environment successfully initialized."
+
+_dev-init-git-hooks:
+	@bin/dev/init-git-hooks.sh
 
 _dev-create-dirs:
 	@echo "Creating local logging and storage directories..."

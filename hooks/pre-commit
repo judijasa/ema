@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Git-native pre-commit dispatcher (installed by `make dev-init` via
+# `git config core.hooksPath hooks`). Both sub-scripts self-guard on their
+# staged files.
+
+set -euo pipefail
+
+./hooks/pre-commit-flake.sh
+./hooks/pre-commit-phpstan.sh
