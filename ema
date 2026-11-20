@@ -266,6 +266,15 @@ _mariadb_args() {
     fi
 }
 
+# The interactive client's prompt is a label plus a `>` marker, in place of the
+# client's own database prompt: the instance name for a prod shell, `sandbox`
+# for a sandbox one (a replica's instance differs from its schema, so the schema
+# cannot name the shell). The caller's own args land after it, so an explicit
+# --prompt still wins.
+_client_prompt() {
+    printf -- '--prompt=%s> ' "$1"
+}
+
 # --- flag/option parsing (schematic-style, in bash) -------------------------
 # _parse_flags <flags-spec> <options-spec> <args...>
 #   flags-spec/options-spec: space-separated names (-f --force -q --quiet).
@@ -529,6 +538,9 @@ With EMA_TARGET=sandbox, an interactive shell asks whether to remove the
 instance when it exits (default: remove). Scripted invocations (extra args or
 redirected stdin) never prompt.
 
+The interactive prompt is the instance name (`test>`), or `sandbox>` for a
+sandbox instance.
+
 The section is reached wherever its instance lives: on the instance's own host
 the section's socket is used as root (unix_socket auth); anywhere else the
 section's SERVER/PORT is used over TCP as DBUSER, which is required off-host.
@@ -645,7 +657,13 @@ _cmd_mariadb() {
         status=$?
         exit "$status"
     fi
-    exec "$DBMS" -u "$_MARIADB_USER" "${_MARIADB_ARGS[@]}" "$DBNAME" "${_args[@]}"
+    # A sandbox shell names itself; a prod one names the instance.
+    local prompt_name="$dbname"
+    if [[ -n "$_LOADED_SANDBOX_KEY" ]]; then
+        prompt_name="sandbox"
+    fi
+    exec "$DBMS" -u "$_MARIADB_USER" "${_MARIADB_ARGS[@]}" \
+        "$(_client_prompt "$prompt_name")" "$DBNAME" "${_args[@]}"
 }
 
 # <prefix> + 14 random base36 chars -- schematic's type-prefixed GUID
@@ -837,7 +855,7 @@ EOF
 # database and any args after the key/quiet pair.
 _run_sandbox_shell() {
     local key="$1" quiet="$2"; shift 2
-    "$DBMS" -u root "${_MARIADB_ARGS[@]}" "$@"
+    "$DBMS" -u root "${_MARIADB_ARGS[@]}" "$(_client_prompt "sandbox")" "$@"
     local status=$?
     _sandbox_remove_or_keep "$key" "$quiet" || status=1
     return "$status"

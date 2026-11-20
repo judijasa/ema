@@ -35,6 +35,9 @@ With EMA_TARGET=sandbox, an interactive shell asks whether to remove the
 instance when it exits (default: remove). Scripted invocations (extra args or
 redirected stdin) never prompt.
 
+The interactive prompt is the instance name (`test>`), or `sandbox>` for a
+sandbox instance.
+
 The section is reached wherever its instance lives: on the instance's own host
 the section's socket is used as root (unix_socket auth); anywhere else the
 section's SERVER/PORT is used over TCP as DBUSER, which is required off-host.
@@ -91,6 +94,7 @@ TXT;
         $cmd = array_merge(
             [Connection::dbms(), '-u', $conn->user()],
             $conn->clientArgs(),
+            $conn->promptArgs($sandboxKey !== '' ? 'sandbox' : null),
             [$conn->dbname],
             $clientArgs,
         );

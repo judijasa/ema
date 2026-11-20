@@ -321,7 +321,7 @@ final class SandboxServer
      */
     public static function runSandboxShell(string $key, bool $quiet, Connection $conn, array $clientArgs): int
     {
-        $code = Process::passthru(array_merge([Connection::dbms(), '-u', 'root'], $conn->mariadbArgs(), $clientArgs));
+        $code = Process::passthru(array_merge([Connection::dbms(), '-u', 'root'], $conn->mariadbArgs(), $conn->promptArgs('sandbox'), $clientArgs));
         if (!self::removeOrKeep($key, $quiet)) {
             $code = 1;
         }

@@ -9,6 +9,7 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tests=(
     test_revision_scaffold.sh
     test_revision_apply.sh
+    test_mdb_prompt.sh
 )
 
 failed=0

@@ -14,6 +14,7 @@ final class Connection
 {
     public string $server = '';
     public string $port = '';
+    public string $instance = '';
     public string $dbname = '';
     public string $mysqlUnixPort = '';
     public string $sslVerifyServerCert = '';
@@ -69,6 +70,7 @@ final class Connection
         $self = new self();
         $self->server = self::iniValue($sectionCnf, 'SERVER');
         $self->port = self::iniValue($sectionCnf, 'PORT');
+        $self->instance = $section;
         $self->dbname = self::iniValue($sectionCnf, 'DBNAME');
         $self->mysqlUnixPort = self::iniValue($sectionCnf, 'MYSQL_UNIX_PORT');
         $self->sslVerifyServerCert = self::iniValue($sectionCnf, 'SSL_VERIFY_SERVER_CERT');
@@ -76,6 +78,22 @@ final class Connection
             $self->dbname = $section;
         }
         return $self;
+    }
+
+    /**
+     * The interactive client's prompt args: the instance (the section header),
+     * or an explicit $label (a sandbox shell names itself `sandbox`), in place
+     * of the client's own database prompt. Empty when neither is known.
+     *
+     * @return list<string>
+     */
+    public function promptArgs(?string $label = null): array
+    {
+        $name = $label ?? $this->instance;
+        if ($name === '') {
+            return [];
+        }
+        return ['--prompt=' . $name . '> '];
     }
 
     /**
