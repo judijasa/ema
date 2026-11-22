@@ -4,8 +4,8 @@ Package manager for MariaDB.
 
 ## Connectivity and machine mode
 
-`ema` resolves a database to its `[<instance>]` section (the section header is
-the instance; `DBNAME` names the schema it serves). `EMA_TARGET` is a **binary
+`ema` resolves a database to its `[mariadb:<instance>]` section (the section header is
+`mariadb:<instance>`; `DBNAME` names the schema it serves). `EMA_TARGET` is a **binary
 flag** telling ema whether the
 connection is a sandbox database or a prod database — it is *not* a
 connection-file selector:
@@ -43,7 +43,7 @@ already exists (`ema gc var/sandbox/<name>-<guid>` first, then rebuild).
 Connections use the selected section's `MYSQL_UNIX_PORT` (local socket) when
 the section defines it, otherwise `SERVER`/`PORT` (TCP). The section is
 authoritative: an exported `MYSQL_UNIX_PORT` in the shell does not override a
-section that lacks the key. On the prod DB host, each `[<dbname>]` section
+section that lacks the key. On the prod DB host, each `[mariadb:<dbname>]` section
 carries `MYSQL_UNIX_PORT` so `ema mdb <name>` (run as root over the
 socket) works, while the app layer keeps reading `.env` and stays on TCP.
 
@@ -62,8 +62,8 @@ Prod databases get their own MariaDB instance, named after the package:
 `ema create srv/<name>-<GUID>` provisions it (datadir/socket, an auto-picked
 TCP port, started under the host's `mariadb@<instance>` systemd unit) and then
 creates the database and applies its schema. On success it emits the
-`[<instance>]` connectivity section (`SERVER`/`PORT`/`MYSQL_UNIX_PORT`/`DBNAME` —
-the header is the instance, `DBNAME` the schema it serves) for the operator to
+`[mariadb:<instance>]` connectivity section (`SERVER`/`PORT`/`MYSQL_UNIX_PORT`/`DBNAME` —
+the header is mariadb:<instance>, `DBNAME` the schema it serves) for the operator to
 record in the consumer's manual reuter.ini; `ema values <instance>` re-prints
 those values (recovery). The transport (e.g. ZeroTier) is whatever `SERVER`
 resolves to.
@@ -234,7 +234,7 @@ refuses — `ema gc var/sandbox/<name>-<guid>` first, then recreate.
 `information_schema.SCHEMATA`), and provisions the instance (datadir/socket,
 auto-picked port, started under the host's `mariadb@<instance>` unit) before
 creating the database and applying its schema.
-On success it prints the `[<instance>]` section values (`SERVER`/`PORT`/
+On success it prints the `[mariadb:<instance>]` section values (`SERVER`/`PORT`/
 `MYSQL_UNIX_PORT`/`DBNAME`) to record in reuter.ini (see `ema values
 <instance>`). `ema create -n`/`--dry-run` prints the SQL that would
 run (bootstrap + dependency graph in topological order) without provisioning

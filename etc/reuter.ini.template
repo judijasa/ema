@@ -1,4 +1,4 @@
-; Reuter file — prod connectivity, one [<dbname>] section per database.
+; Reuter file — prod connectivity, one [mariadb:<dbname>] section per database.
 ;
 ; This is a TEMPLATE: copy it to etc/reuter.ini (git-ignored) and fill in
 ; real values. On prod, gen-reuter writes etc/reuter.ini from machines.ini +
@@ -11,7 +11,7 @@
 ; `ema init db <name>` run on the DB host connects as root over the socket;
 ; the app layer reads .env (not this key) and stays TCP-only.
 
-[mydb]
+[mariadb:mydb]
 SERVER=10.147.x.x
 PORT=3306
 MYSQL_UNIX_PORT=/path/to/mysql.sock

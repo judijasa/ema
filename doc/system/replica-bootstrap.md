@@ -16,7 +16,7 @@ package keys below (`dbname` and `replica_of`).
 # primary: declare binlog: true in its srv/<name>-<GUID>/default.php
 # primary: the passwordless 'replication'@'<replica-ip>' account (REPLICATION SLAVE)
 mariadb-backup --backup --target-dir=/srv/backup/<primary> --user=root --socket=<primary-socket>
-# primary: record its [<primary>] section in the consumer's reuter.ini (TCP SERVER/PORT)
+# primary: record its [mariadb:<primary>] section in the consumer's reuter.ini (TCP SERVER/PORT)
 
 # replica host
 ema create srv/db1-<GUID> --from-snapshot /srv/backup/<primary>
@@ -65,7 +65,7 @@ builder. `ema create` skips schema apply for a `type=replica` package.
    aborts loudly with `Last_IO_Error`/`Last_SQL_Errno` otherwise.
 
 ema runs **local-only** on the replica host and reaches the primary only over
-the `replication` account — never as root. The primary's `[<primary>]` section
+the `replication` account — never as root. The primary's `[mariadb:<primary>]` section
 in the consumer's reuter.ini supplies `MASTER_HOST`/`MASTER_PORT` (the header
 is the primary's instance; `DBNAME` names the schema it serves).
 
@@ -86,14 +86,14 @@ The placeholders resolve to values the primary's own instance already knows —
 recover them on the primary host rather than guessing:
 
 - **`<primary>`** is the primary's **instance** name: the package name in
-  `srv/<name>-<GUID>/`, and the `[<primary>]` section header in the consumer's
+  `srv/<name>-<GUID>/`, and the `[mariadb:<primary>]` section header in the consumer's
   reuter.ini. The schema it serves (`dbname`) is a plain name distinct from the
   instance — recover it from the package's `default.php` (`dbname`) or from
   `ema values <primary>` (which prints `DBNAME`).
 - **`<primary-socket>`** is the instance's root socket
   `$EMA_PROD_BASE/<primary>/mysql.sock` (default
   `/var/lib/mariadb/<primary>/mysql.sock`). Get it with `ema values <primary>`
-  (prints the `[<primary>]` section including `MYSQL_UNIX_PORT`), or read the
+  (prints the `[mariadb:<primary>]` section including `MYSQL_UNIX_PORT`), or read the
   `socket =` line in the instance's `/etc/<primary>/my.cnf`.
 - **`<EMA_PROD_BASE>`** (in step 1's `log_bin` path) is the instance base dir,
   `/var/lib/mariadb` unless overridden with `EMA_PROD_BASE` — the same base
@@ -140,7 +140,7 @@ recover them on the primary host rather than guessing:
    mariadb-backup --prepare --target-dir=/srv/backup/<primary>
    ```
 
-4. **Record the primary's `[<primary>]` section** in the consumer's
+4. **Record the primary's `[mariadb:<primary>]` section** in the consumer's
    reuter.ini (with a TCP `SERVER`/`PORT`) — the replica build reads it for
    `MASTER_HOST`/`MASTER_PORT`.
 

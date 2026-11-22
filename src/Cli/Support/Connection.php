@@ -45,26 +45,28 @@ final class Connection
     }
 
     /**
-     * Load the [<section>] of <reuter> into this connection. The header IS the
-     * instance; DBNAME is the schema it serves (falling back to the header).
+     * Load the [mariadb:<section>] of <reuter> into this connection. The header
+     * is mariadb:<instance>; DBNAME is the schema it serves (falling back to
+     * the bare instance name).
      */
     public static function loadSection(string $reuter, string $section): self
     {
         if ($section === '') {
-            throw new Error('an instance name is required (the section header is the instance)');
+            throw new Error('an instance name is required (the section header is mariadb:<instance>)');
         }
         if (!is_file($reuter)) {
             throw new Error(
                 "$reuter not found (sandbox: run 'ema sandbox ...'; prod: record the section from 'ema values <instance>')"
             );
         }
+        $header = 'mariadb:' . $section;
         $cnf = parse_ini_file($reuter, true);
-        if (!is_array($cnf) || !isset($cnf[$section])) {
-            throw new Error("section '$section' not found in $reuter");
+        if (!is_array($cnf) || !isset($cnf[$header])) {
+            throw new Error("section '$header' not found in $reuter");
         }
-        $sectionCnf = $cnf[$section];
+        $sectionCnf = $cnf[$header];
         if (!is_array($sectionCnf)) {
-            throw new Error("section '$section' not found in $reuter");
+            throw new Error("section '$header' not found in $reuter");
         }
 
         $self = new self();

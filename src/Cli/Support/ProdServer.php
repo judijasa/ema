@@ -476,7 +476,7 @@ final class ProdServer
     public static function printValues(string $instance, string $dbname, string $port, string $sock): void
     {
         echo "\nRecord this section in reuter.ini:\n\n"
-            . "[$instance]\n"
+            . "[mariadb:$instance]\n"
             . 'SERVER=' . self::serverAddr() . "\n"
             . "PORT=$port\n"
             . "MYSQL_UNIX_PORT=$sock\n"

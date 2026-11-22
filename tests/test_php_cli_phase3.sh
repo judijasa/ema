@@ -68,7 +68,7 @@ binlog filename 'mariadb-bin.000001'
 binlog position '1234'
 SQL
 cat > etc/reuter.ini <<'INI'
-[test]
+[mariadb:test]
 SERVER=localhost
 PORT=3306
 DBNAME=test
@@ -88,7 +88,7 @@ cat > "$confdir/test/my.cnf" <<'CNF'
 port = 3307
 CNF
 values_out="$(EMA_PROD_CONF_DIR="$confdir" EMA_PROD_BASE="$FIXTURE/base" EMA_SERVER=localhost php "$EMA_PHP" values test)"
-echo "$values_out" | grep -Fq '[test]' || fail "values missing section header"
+echo "$values_out" | grep -Fq '[mariadb:test]' || fail "values missing section header"
 echo "$values_out" | grep -Fq 'SERVER=localhost' || fail "values missing SERVER"
 echo "$values_out" | grep -Fq 'PORT=3307' || fail "values missing PORT"
 echo "$values_out" | grep -Fq 'DBNAME=test' || fail "values missing DBNAME"
