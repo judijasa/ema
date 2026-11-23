@@ -1,6 +1,9 @@
 #!/usr/bin/env php
 <?php
 
+/** @var list<string> $argv */
+$argv = $_SERVER['argv'] ?? [];
+
 // Self-locate the package root so the manual require_once paths work whether
 // this runs in-tree or via the Composer `vendor/bin/ema` symlink (the shim
 // execs this file with EMA_LIB already set; a direct `php bin/ema.php` resolves
