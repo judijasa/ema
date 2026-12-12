@@ -5,7 +5,7 @@ namespace Ema\Cli\Support;
 use Ema\Cli\Error;
 
 /**
- * A loaded reuter.ini section: the connection endpoint (SERVER/PORT/
+ * A loaded router.ini section: the connection endpoint (SERVER/PORT/
  * MYSQL_UNIX_PORT) plus the schema the instance serves (DBNAME). Mirrors the
  * bash `_load_section` / `_load_target` / `_mariadb_args` state and the
  * root/sudo SQL helpers that run against it.
@@ -32,7 +32,7 @@ final class Connection
 
     /**
      * A connection addressed by its own unix socket (the prod instance's own
-     * socket, resolved before its reuter.ini section exists). Used by
+     * socket, resolved before its router.ini section exists). Used by
      * `create`/`upgrade` to reach the instance as root over unix_socket auth,
      * mirroring the bash `MYSQL_UNIX_PORT=$_PROD_SOCKET; _mariadb_args` pair.
      */
@@ -45,28 +45,28 @@ final class Connection
     }
 
     /**
-     * Load the [mariadb:<section>] of <reuter> into this connection. The header
+     * Load the [mariadb:<section>] of <router> into this connection. The header
      * is mariadb:<instance>; DBNAME is the schema it serves (falling back to
      * the bare instance name).
      */
-    public static function loadSection(string $reuter, string $section): self
+    public static function loadSection(string $router, string $section): self
     {
         if ($section === '') {
             throw new Error('an instance name is required (the section header is mariadb:<instance>)');
         }
-        if (!is_file($reuter)) {
+        if (!is_file($router)) {
             throw new Error(
-                "$reuter not found (sandbox: run 'ema sandbox ...'; prod: record the section from 'ema values <instance>')"
+                "$router not found (sandbox: run 'ema sandbox ...'; prod: record the section from 'ema values <instance>')"
             );
         }
         $header = 'mariadb:' . $section;
-        $cnf = parse_ini_file($reuter, true);
+        $cnf = parse_ini_file($router, true);
         if (!is_array($cnf) || !isset($cnf[$header])) {
-            throw new Error("section '$header' not found in $reuter");
+            throw new Error("section '$header' not found in $router");
         }
         $sectionCnf = $cnf[$header];
         if (!is_array($sectionCnf)) {
-            throw new Error("section '$header' not found in $reuter");
+            throw new Error("section '$header' not found in $router");
         }
 
         $self = new self();

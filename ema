@@ -46,7 +46,7 @@ Run '$PROGRAM_NAME <command> --help' for per-command help.
 Environment:
   EMA_TARGET             sandbox or prod (default) — connection flag for the
                          dbname-addressed verb (mdb)
-  REUTER_INI             Prod reuter.ini path (used when EMA_TARGET=prod)
+  ROUTER_INI             Prod router.ini path (used when EMA_TARGET=prod)
   DBUSER                 CLI client user for a prod TCP connection (default: \$USER);
                          required when the instance is not on this host
   DBPASS                 Password for DBUSER, forwarded to the client as
@@ -93,8 +93,8 @@ _find_package() {
 # --- target & connection resolution -----------------------------------------
 # EMA_TARGET is a binary sandbox/prod flag telling ema whether the
 # dbname-addressed verb (mdb) resolves a sandbox connection — the
-# per-instance var/sandbox/<name>-<guid>/reuter.ini — or a prod one:
-# REUTER_INI, fallback etc/reuter.ini. Everything else resolves its own target:
+# per-instance var/sandbox/<name>-<guid>/router.ini — or a prod one:
+# ROUTER_INI, fallback etc/router.ini. Everything else resolves its own target:
 # 'sandbox' (build + lifecycle), 'create'/'values' and the path-addressed
 # lifecycle verbs never consult it, and 'status' lists both sides.
 # Unset/empty means prod — the app layer's convention, so EMA_TARGET is one
@@ -137,7 +137,7 @@ _sandbox_dir()  { echo "var/sandbox/$1"; }
 _sandbox_data() { echo "var/sandbox/$1/data"; }
 _sandbox_pid()  { echo "var/sandbox/$1/mysql.pid"; }
 _sandbox_sock() { echo "var/sandbox/$1/mysql.sock"; }
-_sandbox_ini()  { echo "var/sandbox/$1/reuter.ini"; }
+_sandbox_ini()  { echo "var/sandbox/$1/router.ini"; }
 
 # Resolve a name-addressed ref (a bare dbname, or a full <name>-<GUID>) to its
 # sandbox instance key. This is the dbname-addressed path (_load_target, for
@@ -186,31 +186,31 @@ _resolve_instance_path() {
     echo "$key"
 }
 
-# The prod connection file: $REUTER_INI, fallback etc/reuter.ini. Resolved
+# The prod connection file: $ROUTER_INI, fallback etc/router.ini. Resolved
 # directly by the verbs that are inherently prod (create/values).
-_prod_reuter_file() { echo "${REUTER_INI:-etc/reuter.ini}"; }
+_prod_router_file() { echo "${ROUTER_INI:-etc/router.ini}"; }
 
-# Load the [mariadb:<section>] section of <reuter> into the connection vars
+# Load the [mariadb:<section>] section of <router> into the connection vars
 # (SERVER/PORT/MYSQL_UNIX_PORT/DBNAME). The header is mariadb:<instance>;
 # DBNAME is the schema the instance serves (falling back to the bare instance
-# name when absent). The caller picks the file: _prod_reuter_file / _sandbox_ini
+# name when absent). The caller picks the file: _prod_router_file / _sandbox_ini
 # for the one-sided verbs, the flag-driven _load_target for the name-addressed
 # verb (mdb).
 _load_section() {
-    local reuter="$1" section="$2"
+    local router="$1" section="$2"
     if [[ -z "$section" ]]; then
         echo "Error: an instance name is required (the section header is mariadb:<instance>)" >&2
         exit 1
     fi
-    if [[ ! -f "$reuter" ]]; then
-        echo "Error: $reuter not found (sandbox: run 'ema sandbox ...'; prod: record the section from 'ema values <instance>')" >&2
+    if [[ ! -f "$router" ]]; then
+        echo "Error: $router not found (sandbox: run 'ema sandbox ...'; prod: record the section from 'ema values <instance>')" >&2
         exit 1
     fi
     local vars
     vars=$(php -r "
-        \$cnf = parse_ini_file('${reuter}', true);
+        \$cnf = parse_ini_file('${router}', true);
         if (!\$cnf || !isset(\$cnf['mariadb:${section}'])) {
-            fwrite(STDERR, \"Error: section 'mariadb:${section}' not found in ${reuter}\n\");
+            fwrite(STDERR, \"Error: section 'mariadb:${section}' not found in ${router}\n\");
             exit(1);
         }
         foreach (\$cnf['mariadb:${section}'] as \$k => \$v)
@@ -233,7 +233,7 @@ _load_section() {
 # caller that must act on the instance after the client exits need not resolve
 # it twice.
 _load_target() {
-    local dbname="$1" reuter key
+    local dbname="$1" router key
     _LOADED_SANDBOX_KEY=""
     if _is_sandbox; then
         key="$(_resolve_instance "$dbname")" || exit 1
@@ -242,11 +242,11 @@ _load_target() {
             exit 1
         fi
         _LOADED_SANDBOX_KEY="$key"
-        reuter="$(_sandbox_ini "$key")"
+        router="$(_sandbox_ini "$key")"
     else
-        reuter="${REUTER_INI:-etc/reuter.ini}"
+        router="${ROUTER_INI:-etc/router.ini}"
     fi
-    _load_section "$reuter" "$dbname"
+    _load_section "$router" "$dbname"
 }
 
 # The client's transport args for the loaded section: its socket when it has
@@ -706,7 +706,7 @@ _srv_dbname_by_name() {
     echo "$instance"
 }
 
-# Write the per-instance var/sandbox/<key>/reuter.ini with a
+# Write the per-instance var/sandbox/<key>/router.ini with a
 # [mariadb:<instance>] section (endpoint keys only — ema creates schema, never
 # users/passwords). The header is mariadb:<instance>; DBNAME is the schema it
 # serves. Written once on build; instances are create-only (gc first to rebuild).
@@ -918,7 +918,7 @@ _sandbox_remove_or_keep() {
 #   config    = ${EMA_PROD_CONF_DIR:-/etc}/<db>/my.cnf
 #   unit      = mariadb@<db>   (host-provisioned; --defaults-file=/etc/%i/my.cnf)
 # The MariaDB client binary. ema is MariaDB-only, so DBMS is a constant; the
-# reuter.ini section carries connection values (SERVER/PORT/MYSQL_UNIX_PORT)
+# router.ini section carries connection values (SERVER/PORT/MYSQL_UNIX_PORT)
 # only. _load_section leaves DBMS alone, so this is the single source.
 DBMS="${DBMS:-mariadb}"
 
@@ -941,9 +941,9 @@ _prod_user()      { echo "${EMA_PROD_USER:-mysql}"; }
 _prod_bind()      { echo "${EMA_PROD_BIND:-0.0.0.0}"; }
 
 # The consumer-owned host config: the repo-root etc/ema.conf (like
-# etc/reuter.ini — the system /etc is never consulted). Its
+# etc/router.ini — the system /etc is never consulted). Its
 # values are host-wide — one CA for every database on the host — so they belong
-# neither in a per-database package nor in a per-database reuter.ini section.
+# neither in a per-database package nor in a per-database router.ini section.
 # Two layers, merged: the committed etc/ema.default.conf (tracked, read as a
 # fallback so a plain checkout works) then the optional git-ignored
 # etc/ema.conf (the override). An override that defines the key wins — even
@@ -1217,8 +1217,8 @@ _prod_instance_ensure() {
     exit 1
 }
 
-# Print the reuter.ini section shape for a prod instance, for the operator to
-# record in the consumer's manual reuter.ini. Used by `create` (on success)
+# Print the router.ini section shape for a prod instance, for the operator to
+# record in the consumer's manual router.ini. Used by `create` (on success)
 # and `values` (recovery). <instance> is the bare instance name; the header is
 # mariadb:<instance>, and <dbname> is the schema it serves (DBNAME). For a
 # primary the two are equal.
@@ -1226,7 +1226,7 @@ _prod_print_values() {
     local instance="$1" dbname="$2" port="$3" sock="$4"
     cat <<EOF
 
-Record this section in reuter.ini:
+Record this section in router.ini:
 
 [mariadb:$instance]
 SERVER=$(_prod_server_addr)
@@ -1249,7 +1249,7 @@ database (dbname/charset/collation) and apply the schema-package dependency
 graph in topological order. On success the connectivity section (SERVER/PORT/
 MYSQL_UNIX_PORT/DBNAME under an [<instance>] header — the header is the
 instance, DBNAME the schema it serves) is printed for the operator to record
-in the consumer's manual reuter.ini. Schema only — users/grants are consumer
+in the consumer's manual router.ini. Schema only — users/grants are consumer
 policy and are never created by ema.
 
 Always operates on prod (build a sandbox with 'ema sandbox
@@ -1351,10 +1351,10 @@ _cmd_create() {
     fi
     # Ensure (or reuse) the database's own instance BEFORE creating the
     # database; ema owns prod instance provisioning, the operator only records
-    # the emitted connectivity values in the consumer's manual reuter.ini.
+    # the emitted connectivity values in the consumer's manual router.ini.
     _prod_instance_ensure "$instance" "$quiet" "$db_binlog" "$db_binlog_expire"
     # Connect as root over the instance's own socket (unix_socket auth); the
-    # consumer's reuter.ini section does not exist yet.
+    # consumer's router.ini section does not exist yet.
     MYSQL_UNIX_PORT="$_PROD_SOCKET"
     _mariadb_args
     if _prod_database_exists "$dbname"; then
@@ -1461,7 +1461,7 @@ _cmd_create_replica() {
 
     # Read the primary's section for the replica's MASTER_* endpoint — the prod
     # file directly: this path is inherently prod, so the flag has no say.
-    _load_section "$(_prod_reuter_file)" "$replica_of"
+    _load_section "$(_prod_router_file)" "$replica_of"
     local master_host="${SERVER:-localhost}" master_port="${PORT:-}"
     if [[ -z "$master_port" ]]; then
         echo "Error: primary section '[$replica_of]' has no PORT — replication needs the primary's TCP endpoint" >&2
@@ -1602,7 +1602,7 @@ _help_values() {
 Usage: ema values <instance>
 
 Print the [<instance>] connectivity section (SERVER/PORT/MYSQL_UNIX_PORT/DBNAME)
-of an existing prod instance, for recording in the consumer's manual reuter.ini.
+of an existing prod instance, for recording in the consumer's manual router.ini.
 Recovery helper: the same section `ema create` emits on success.
 
 Prod-only. Errors when no instance exists for <instance>.
@@ -1784,7 +1784,7 @@ Remove stopped sandbox instances under var/sandbox/ (sandbox instances only).
 
 With a path (var/sandbox/<name>-<guid>, as printed by 'ema status') only that
 instance is considered; with no argument every instance is. Each one whose
-server is not running is removed in whole (datadir/socket/pid/reuter.ini);
+server is not running is removed in whole (datadir/socket/pid/router.ini);
 running instances are left alone.
 
 Flags:
@@ -1843,7 +1843,7 @@ List the local instances with state, from on-disk evidence (never a
 connection config):
 
   sandbox instances: each var/sandbox/<name>-<guid>/ instance — its server
-                     up/down (pid file), the age of its reuter.ini, and the
+                     up/down (pid file), the age of its router.ini, and the
                      instance path
   prod instances:    each $EMA_PROD_BASE/<name>/ instance provisioned on this
                      host — its server up/down (the mariadb@<name> systemd
@@ -1917,7 +1917,7 @@ _status_sandbox() {
 
 # Enumerate the prod instances ema provisioned on THIS host from their on-disk
 # evidence — the instance directory $EMA_PROD_BASE/<name>/ (with its data/
-# datadir) — never from etc/reuter.ini, a consumer-recorded connectivity config
+# datadir) — never from etc/router.ini, a consumer-recorded connectivity config
 # that can be absent, stale, or list instances on other hosts. State is the
 # instance's mariadb@<name> systemd unit, the only thing that starts/stops a
 # prod instance.

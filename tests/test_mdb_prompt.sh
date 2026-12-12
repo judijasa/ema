@@ -27,7 +27,7 @@ chmod +x stubs/mariadb
 
 # A prod section this host owns (its instance dir exists), so `mdb` takes the
 # section's socket as root and needs no DBUSER.
-cat > etc/reuter.ini <<'INI'
+cat > etc/router.ini <<'INI'
 [mariadb:test]
 SERVER=localhost
 PORT=3306
@@ -51,7 +51,7 @@ check_cli bash "$EMA_BASH"
 
 # A sandbox instance names itself `sandbox`, not the instance.
 mkdir -p var/sandbox/test-D01B9X95PUIWQ60Q
-cat > var/sandbox/test-D01B9X95PUIWQ60Q/reuter.ini <<'INI'
+cat > var/sandbox/test-D01B9X95PUIWQ60Q/router.ini <<'INI'
 [mariadb:test]
 SERVER=localhost
 PORT=0

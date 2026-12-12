@@ -35,7 +35,7 @@ database (dbname/charset/collation) and apply the schema-package dependency
 graph in topological order. On success the connectivity section (SERVER/PORT/
 MYSQL_UNIX_PORT/DBNAME under an [<instance>] header — the header is the
 instance, DBNAME the schema it serves) is printed for the operator to record
-in the consumer's manual reuter.ini. Schema only — users/grants are consumer
+in the consumer's manual router.ini. Schema only — users/grants are consumer
 policy and are never created by ema.
 
 Always operates on prod (build a sandbox with 'ema sandbox
@@ -241,7 +241,7 @@ TXT;
         }
 
         // Read the primary's section for the replica's MASTER_* endpoint.
-        $primary = Connection::loadSection(ProdServer::reuterFile(), $replicaOf);
+        $primary = Connection::loadSection(ProdServer::routerFile(), $replicaOf);
         $masterHost = $primary->server !== '' ? $primary->server : 'localhost';
         $masterPort = $primary->port;
         if ($masterPort === '') {

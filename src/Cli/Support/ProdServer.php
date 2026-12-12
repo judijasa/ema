@@ -21,10 +21,10 @@ final class ProdServer
         return ($base === false || $base === '') ? '/var/lib/mariadb' : $base;
     }
 
-    public static function reuterFile(): string
+    public static function routerFile(): string
     {
-        $ini = getenv('REUTER_INI');
-        return ($ini === false || $ini === '') ? 'etc/reuter.ini' : $ini;
+        $ini = getenv('ROUTER_INI');
+        return ($ini === false || $ini === '') ? 'etc/router.ini' : $ini;
     }
 
     public static function unit(string $name): string
@@ -45,7 +45,7 @@ final class ProdServer
 
     /**
      * The prod instances provisioned on THIS host, from their on-disk evidence
-     * (a $base/<name>/ dir holding a data/ datadir) — never from etc/reuter.ini.
+     * (a $base/<name>/ dir holding a data/ datadir) — never from etc/router.ini.
      *
      * @return list<string>
      */
@@ -470,12 +470,12 @@ final class ProdServer
     }
 
     /**
-     * Print the reuter.ini section shape for a prod instance, for the operator
-     * to record in the consumer's manual reuter.ini.
+     * Print the router.ini section shape for a prod instance, for the operator
+     * to record in the consumer's manual router.ini.
      */
     public static function printValues(string $instance, string $dbname, string $port, string $sock): void
     {
-        echo "\nRecord this section in reuter.ini:\n\n"
+        echo "\nRecord this section in router.ini:\n\n"
             . "[mariadb:$instance]\n"
             . 'SERVER=' . self::serverAddr() . "\n"
             . "PORT=$port\n"

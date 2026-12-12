@@ -35,7 +35,7 @@ final class SandboxServer
 
     public static function ini(string $key): string
     {
-        return "var/sandbox/$key/reuter.ini";
+        return "var/sandbox/$key/router.ini";
     }
 
     /**

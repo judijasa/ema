@@ -48,7 +48,7 @@ Run 'ema <command> --help' for per-command help.
 Environment:
   EMA_TARGET             sandbox or prod (default) — connection flag for the
                          dbname-addressed verb (mdb)
-  REUTER_INI             Prod reuter.ini path (used when EMA_TARGET=prod)
+  ROUTER_INI             Prod router.ini path (used when EMA_TARGET=prod)
   DBUSER                 CLI client user for a prod TCP connection (default: $USER);
                          required when the instance is not on this host
   DBPASS                 Password for DBUSER, forwarded to the client as

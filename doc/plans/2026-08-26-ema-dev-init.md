@@ -35,7 +35,7 @@ itself:
 | Script | Purpose | Owner after refactor |
 |---|---|---|
 | `init-cluster.sh` | `mariadb-install-db` + start `mysqld` | **ema** |
-| `init-local-env.sh` | write `.env` (REPO_PATH/REPO_LOG/MYSQL_*/REUTER_INI/EMA_MODE/DBUSER) | consumer |
+| `init-local-env.sh` | write `.env` (REPO_PATH/REPO_LOG/MYSQL_*/ROUTER_INI/EMA_MODE/DBUSER) | consumer |
 | `shell-enter.sh` | source `.env` + resume mysqld daemon | consumer |
 | `init-git-hooks.sh` | pre-commit install + pre-push wrap | consumer |
 
@@ -46,7 +46,7 @@ ema is dual-role: a **tool consumed** by other projects (consumers pin
 and a **standalone, forkable template** that behaves like its own consumer:
 `make dev-init` + `ema init db <name>` (+ `ema init tables <root-pkg> <db>`)
 must work from inside this repo, with only the data being this repo's own
-(`pkg/`, `srv/`, `var/reuter.local.ini`, `etc/reuter.ini`).
+(`pkg/`, `srv/`, `var/router.local.ini`, `etc/router.ini`).
 
 The one structural difference vs an external consumer: ema does not consume
 itself through its own flake — its Makefile and shell invoke the local copies

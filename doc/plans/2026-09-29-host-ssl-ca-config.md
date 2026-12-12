@@ -12,8 +12,8 @@ server has no CA to verify client certs against.
 
 The value is host-level (one CA shared by every database on the host), so it
 does not belong in the per-database `DatabaseConfig` or the per-database
-`reuter.ini` sections. ema reads a consumer-owned INI file (repo-root
-`etc/ema.conf` — the sibling of `etc/reuter.ini`, not the system `/etc` —
+`router.ini` sections. ema reads a consumer-owned INI file (repo-root
+`etc/ema.conf` — the sibling of `etc/router.ini`, not the system `/etc` —
 `[default]` section, `ssl-ca` key); when set, it emits `ssl-ca = <path>` into
 the instance's `[mysqld]` block via the existing `_prod_write_conf` append.
 Unset/absent → plain TCP, unchanged.
@@ -30,14 +30,14 @@ client-cert keys are deferred.
 - [x] `ema` script — read the consumer-owned host config `etc/ema.conf`
       (`[default]` `ssl-ca`) once per run; carry the value into the conf writer.
       `EMA_SSL_CA` overrides the file (tests, one-off runs); the file is the
-      repo-root `etc/`, resolved against the repo root like `etc/reuter.ini` —
+      repo-root `etc/`, resolved against the repo root like `etc/router.ini` —
       the system `/etc` is never consulted.
 - [x] `_prod_write_conf()` — when `ssl-ca` is set, append `ssl-ca = <path>` to
       the `[mysqld]` block of `<db>/my.cnf` (host-level, every instance);
       unset/absent → no `ssl-ca` line.
 - [x] `etc/ema.conf.template` + `.gitignore` — ship the shape with no value (the
       path is consumer-chosen) and ignore the real repo-root `/etc/ema.conf`,
-      mirroring `etc/reuter.ini.template` / `/etc/reuter.ini`.
+      mirroring `etc/router.ini.template` / `/etc/router.ini`.
 - [x] (doc) — `doc/system/host-ssl-ca.md` records the `etc/ema.conf` shape
       (`[default] ssl-ca = <path>`) as the consumer-owned file ema reads,
       stating the repo-root-`etc/` vs. system-`/etc` distinction; referenced

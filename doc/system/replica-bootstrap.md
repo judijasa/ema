@@ -16,7 +16,7 @@ package keys below (`dbname` and `replica_of`).
 # primary: declare binlog: true in its srv/<name>-<GUID>/default.php
 # primary: the passwordless 'replication'@'<replica-ip>' account (REPLICATION SLAVE)
 mariadb-backup --backup --target-dir=/srv/backup/<primary> --user=root --socket=<primary-socket>
-# primary: record its [mariadb:<primary>] section in the consumer's reuter.ini (TCP SERVER/PORT)
+# primary: record its [mariadb:<primary>] section in the consumer's router.ini (TCP SERVER/PORT)
 
 # replica host
 ema create srv/db1-<GUID> --from-snapshot /srv/backup/<primary>
@@ -66,7 +66,7 @@ builder. `ema create` skips schema apply for a `type=replica` package.
 
 ema runs **local-only** on the replica host and reaches the primary only over
 the `replication` account — never as root. The primary's `[mariadb:<primary>]` section
-in the consumer's reuter.ini supplies `MASTER_HOST`/`MASTER_PORT` (the header
+in the consumer's router.ini supplies `MASTER_HOST`/`MASTER_PORT` (the header
 is the primary's instance; `DBNAME` names the schema it serves).
 
 The build fails loudly on: a `dbname` that does not match the primary package's,
@@ -87,7 +87,7 @@ recover them on the primary host rather than guessing:
 
 - **`<primary>`** is the primary's **instance** name: the package name in
   `srv/<name>-<GUID>/`, and the `[mariadb:<primary>]` section header in the consumer's
-  reuter.ini. The schema it serves (`dbname`) is a plain name distinct from the
+  router.ini. The schema it serves (`dbname`) is a plain name distinct from the
   instance — recover it from the package's `default.php` (`dbname`) or from
   `ema values <primary>` (which prints `DBNAME`).
 - **`<primary-socket>`** is the instance's root socket
@@ -141,7 +141,7 @@ recover them on the primary host rather than guessing:
    ```
 
 4. **Record the primary's `[mariadb:<primary>]` section** in the consumer's
-   reuter.ini (with a TCP `SERVER`/`PORT`) — the replica build reads it for
+   router.ini (with a TCP `SERVER`/`PORT`) — the replica build reads it for
    `MASTER_HOST`/`MASTER_PORT`.
 
 Then build the replica:

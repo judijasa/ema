@@ -67,7 +67,7 @@ cat > snap/mariadb_backup_info <<'SQL'
 binlog filename 'mariadb-bin.000001'
 binlog position '1234'
 SQL
-cat > etc/reuter.ini <<'INI'
+cat > etc/router.ini <<'INI'
 [mariadb:test]
 SERVER=localhost
 PORT=3306

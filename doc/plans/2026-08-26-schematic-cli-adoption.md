@@ -45,7 +45,7 @@ ema adopts *patterns* (never code) and never references schematic at runtime.
 | Dispatch | single `ema` bash script, `case` | `scm_cli.py` imports `commands/<name>.py` per command | in spirit |
 | Help | one top-level `show_help` | per-command docstring = `--help` | yes |
 | Arg parsing | manual, only `-h`/`-v` | `parse_args` flags/options/bundled `-abc`, env fallback | yes |
-| Target config | `EMA_MODE` → `reuter.local.ini`/`reuter.ini`, `[<dbname>]` section | `$SCM_PG/<name>-<guid>/meta.json` (+ `postmaster.pid`) | partial |
+| Target config | `EMA_MODE` → `router.local.ini`/`router.ini`, `[<dbname>]` section | `$SCM_PG/<name>-<guid>/meta.json` (+ `postmaster.pid`) | partial |
 | Create/upgrade db | `init db` (apply `srv/<name>.sql`), `init tables` (topo-sort `upgrade.sql`) | `upgrade` (declarative build + diff), `database` (create `srv/*.nix`) | no (diff) / partial (creator) |
 | Create packages | `schema <name>` → `pkg/<name>-<GUID>/{default.php,upgrade.sql}` | `schema`/`namespace`/`extension`/… → `default.nix` | partial |
 | Shell | `mariadb <db>` (`exec` client) | `psql <basedir>` + auto-open / `-n` | partial |
@@ -71,7 +71,7 @@ highest-value adoption.
 ### Config/target resolution — pros/cons
 
 - ema (`EMA_MODE` + section-as-dbname): **pros** — tiny surface, mirrors the
-  consumer `.env`/`reuter.ini` model, mode doubles as root-guard/write-gate.
+  consumer `.env`/`router.ini` model, mode doubles as root-guard/write-gate.
   **cons** — no runtime metadata, so nothing records "is this db a disposable
   sandbox / is it running / on what port" — exactly the data schematic's safe
   `gc` relies on.
@@ -81,7 +81,7 @@ highest-value adoption.
 
 **Recommendation:** don't add a `meta.json` yet — ema already has a clean
 temp/non-temp signal: the *file* the section resolved from
-(`var/reuter.local.ini` = sandbox, prod `reuter.ini` = real). Derive
+(`var/router.local.ini` = sandbox, prod `router.ini` = real). Derive
 pid/socket from the known `var/mariadb/*` paths. Add `meta.json` only if
 per-database granularity is ever needed (open item).
 
@@ -117,9 +117,9 @@ database" and guards both:
 Mapping to ema — "prod" vs "dev" already exists as the section's *file*:
 
 ```
-ema drop <db>              # sandbox section (var/reuter.local.ini):
+ema drop <db>              # sandbox section (var/router.local.ini):
                            #   prompt "remove sandbox database …? (Y/n)" -> drop
-ema drop <db>              # prod section (reuter.ini):
+ema drop <db>              # prod section (router.ini):
                            #   refuse: "not a sandbox database … use --force"
 ema drop <db> --force      # prod: prompt "remove database …? (y/N)" -> drop
 ema gc                     # drop stopped sandbox dirs under var/mariadb

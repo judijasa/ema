@@ -8,7 +8,7 @@ an explicit SQL user. There is no SSH hop and no remote root path.
 ## Quick setup
 
 On the machine that is *not* the instance's host (the `[mariadb:<db>]` section must be
-in the connection file, `REUTER_INI` / `etc/reuter.ini`):
+in the connection file, `ROUTER_INI` / `etc/router.ini`):
 
 ```bash
 export DBUSER=<sql user>       # required off-host

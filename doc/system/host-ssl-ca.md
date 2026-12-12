@@ -43,7 +43,7 @@ grep -E 'ssl-ca|ssl-crl' /etc/<db>/my.cnf
 ## The file
 
 `etc/ema.default.conf` and `etc/ema.conf` are the **repo-root** `etc/` — the
-siblings of `etc/reuter.ini`, resolved against the repo root like every other
+siblings of `etc/router.ini`, resolved against the repo root like every other
 path ema uses, *not* the system `/etc`. ema merges the two, the override last:
 the committed `etc/ema.default.conf` (tracked, read as a fallback so a plain
 checkout works) then the optional git-ignored `etc/ema.conf` (the override).

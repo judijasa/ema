@@ -69,7 +69,7 @@ its own repo.
 - [x] `ema` — `srv/<name>-<GUID>/default.php`: drop `users` and `servername`;
       keep `dbname`/`charset`/`collation` + `$dependencies`.
 - [x] `ema` — `_write_sandbox_ini`: drop `ADMIN_PASSWORD`/`READER_PASSWORD`.
-- [x] `etc/reuter.ini.template` — drop `ADMIN_PASSWORD`/`READER_PASSWORD`
+- [x] `etc/router.ini.template` — drop `ADMIN_PASSWORD`/`READER_PASSWORD`
       (endpoint keys only: `SERVER`/`PORT`/`DBMS`/`MYSQL_UNIX_PORT`).
 - [x] `README.md` — document `ema create`, the create-only/refuse-on-existing
       model, and that users/grants are consumer policy (separate operation).

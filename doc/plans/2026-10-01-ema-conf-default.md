@@ -22,7 +22,7 @@ section, `ssl-ca` key, same shape as today. The value is resolved by key state:
   instance `my.cnf`), not at read time — the operator installs the CA out of
   band.
 
-`EMA_SSL_CA` still overrides everything (tests, one-off runs). `etc/reuter.ini`
+`EMA_SSL_CA` still overrides everything (tests, one-off runs). `etc/router.ini`
 is unchanged (per-database endpoints, no default).
 
 ## Changes
@@ -52,5 +52,5 @@ is unchanged (per-database endpoints, no default).
   read-time existence check is later wanted.
 - **Mutual TLS** — client-side server verification stays deferred (see
   `doc/plans/2026-09-29-host-ssl-ca-config.md`).
-- **`reuter.ini` default** — deliberately out of scope (per-database endpoints
+- **`router.ini` default** — deliberately out of scope (per-database endpoints
   have no sensible default).

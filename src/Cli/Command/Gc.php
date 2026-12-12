@@ -28,7 +28,7 @@ Remove stopped sandbox instances under var/sandbox/ (sandbox instances only).
 
 With a path (var/sandbox/<name>-<guid>, as printed by 'ema status') only that
 instance is considered; with no argument every instance is. Each one whose
-server is not running is removed in whole (datadir/socket/pid/reuter.ini);
+server is not running is removed in whole (datadir/socket/pid/router.ini);
 running instances are left alone.
 
 Flags:

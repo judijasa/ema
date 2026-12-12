@@ -51,7 +51,7 @@ runs every step by hand before `ema create`.
    abort. This catches a missing/mis-pinned `replication` account, an
    unreachable primary, or a wrong-source snapshot.
 
-`ema create` and `ema values` keep emitting the usual `[<dbname>]` reuter.ini
+`ema create` and `ema values` keep emitting the usual `[<dbname>]` router.ini
 section on success; a replica package with `dbname => 'db1'` therefore emits
 `[db1]`.
 

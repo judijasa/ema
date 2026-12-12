@@ -10,7 +10,7 @@ use Ema\Cli\Support\Repo;
 
 /**
  * `ema values <instance>` — print a prod instance's connectivity section for
- * recording in the consumer's manual reuter.ini. Mirrors the bash `_cmd_values`.
+ * recording in the consumer's manual router.ini. Mirrors the bash `_cmd_values`.
  */
 final class Values extends AbstractCommand
 {
@@ -25,7 +25,7 @@ final class Values extends AbstractCommand
 Usage: ema values <instance>
 
 Print the [<instance>] connectivity section (SERVER/PORT/MYSQL_UNIX_PORT/DBNAME)
-of an existing prod instance, for recording in the consumer's manual reuter.ini.
+of an existing prod instance, for recording in the consumer's manual router.ini.
 Recovery helper: the same section `ema create` emits on success.
 
 Prod-only. Errors when no instance exists for <instance>.

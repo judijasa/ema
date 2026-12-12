@@ -104,8 +104,8 @@ Presence test, then one of two client invocations:
   rests on "an instance exists on exactly one host"; if that ever stops holding
   (e.g. a replicated copy of the instance dir on a second host), the test must be
   revisited.
-- **`EMA_TARGET` keeps the file axis** — unchanged (`_reuter_file` →
-  `_prod_reuter_file`, `$REUTER_INI` fallback `etc/reuter.ini`). The transport
+- **`EMA_TARGET` keeps the file axis** — unchanged (`_router_file` →
+  `_prod_router_file`, `$ROUTER_INI` fallback `etc/router.ini`). The transport
   adds no second resolver. A caller that must be mode-deterministic pins
   `EMA_TARGET=prod` itself rather than relying on the ambient value.
 - **No `--remote`** — rejected: `SERVER` already carries the destination, so the

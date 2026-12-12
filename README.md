@@ -11,9 +11,9 @@ connection is a sandbox database or a prod database — it is *not* a
 connection-file selector:
 
 - `EMA_TARGET=sandbox`: the connection is a per-instance sandbox, one
-  `var/sandbox/<name>-<guid>/reuter.ini` per database.
-- `EMA_TARGET` unset or `prod` (default): the connection file is `REUTER_INI`
-  (fallback `etc/reuter.ini`; copy `etc/reuter.ini.template` to create it).
+  `var/sandbox/<name>-<guid>/router.ini` per database.
+- `EMA_TARGET` unset or `prod` (default): the connection file is `ROUTER_INI`
+  (fallback `etc/router.ini`; copy `etc/router.ini.template` to create it).
 
 The flag decides where the one **dbname-addressed** verb looks: `ema mdb
 <db>` takes nothing but a database name, so it picks between the per-instance
@@ -64,7 +64,7 @@ TCP port, started under the host's `mariadb@<instance>` systemd unit) and then
 creates the database and applies its schema. On success it emits the
 `[mariadb:<instance>]` connectivity section (`SERVER`/`PORT`/`MYSQL_UNIX_PORT`/`DBNAME` —
 the header is mariadb:<instance>, `DBNAME` the schema it serves) for the operator to
-record in the consumer's manual reuter.ini; `ema values <instance>` re-prints
+record in the consumer's manual router.ini; `ema values <instance>` re-prints
 those values (recovery). The transport (e.g. ZeroTier) is whatever `SERVER`
 resolves to.
 
@@ -89,8 +89,8 @@ default. Types are also checked statically by PHPStan (`composer install`,
 then `vendor/bin/phpstan analyse` — also wired into the pre-commit hook). Dev
 and prod share one emit path: `ema sandbox srv/<name>-<GUID>` (dev) and
 `ema create srv/<name>-<GUID>` (prod) both read the same default; the
-connection file (`REUTER_INI` / `etc/reuter.ini`, or the per-instance
-`var/sandbox/.../reuter.ini`) supplies the machine-local endpoint. There are
+connection file (`ROUTER_INI` / `etc/router.ini`, or the per-instance
+`var/sandbox/.../router.ini`) supplies the machine-local endpoint. There are
 no secrets in ema: `default.php` holds no passwords, and the connection file
 carries endpoint keys only.
 
@@ -235,7 +235,7 @@ refuses — `ema gc var/sandbox/<name>-<guid>` first, then recreate.
 auto-picked port, started under the host's `mariadb@<instance>` unit) before
 creating the database and applying its schema.
 On success it prints the `[mariadb:<instance>]` section values (`SERVER`/`PORT`/
-`MYSQL_UNIX_PORT`/`DBNAME`) to record in reuter.ini (see `ema values
+`MYSQL_UNIX_PORT`/`DBNAME`) to record in router.ini (see `ema values
 <instance>`). `ema create -n`/`--dry-run` prints the SQL that would
 run (bootstrap + dependency graph in topological order) without provisioning
 or running it. The data-preserving path is `ema upgrade
@@ -267,7 +267,7 @@ consumers `require judijasa/ema` via Composer, which provides both the
 `vendor/bin/` — and it is also a **standalone, forkable template** that behaves like
 its own consumer: the `ema sandbox` workflow runs from inside this repo
 exactly as it would in a consumer, with only the data being this repo's own
-(`pkg/`, `srv/`, `var/sandbox/`, `etc/reuter.ini`).
+(`pkg/`, `srv/`, `var/sandbox/`, `etc/router.ini`).
 
 The one structural difference vs. an external consumer: ema does not consume
 itself through Composer — its Makefile and shell invoke the local copies
@@ -306,7 +306,7 @@ SHOW TABLES;
 
 `ema sandbox` is deliberately simpler than a consumer's: it needs no
 `composer install`, no `.env` (it reads the per-instance
-`var/sandbox/<name>-<guid>/reuter.ini` or `$REUTER_INI` / `etc/reuter.ini`,
+`var/sandbox/<name>-<guid>/router.ini` or `$ROUTER_INI` / `etc/router.ini`,
 never `.env`), no machines.ini, and no git-hooks. The reusable pieces are the
 `ema` CLI (which initializes and runs each sandbox) and, optionally, the raw
 data-dir init `init-cluster.sh`.

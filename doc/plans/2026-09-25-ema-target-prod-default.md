@@ -17,7 +17,7 @@ on the default (they stopped consulting the flag altogether in
 `doc/plans/2026-09-26-verb-scoped-ema-target.md`). In practice both dev and prod
 machines always declare `EMA_TARGET` (dev → the dev shell's export, prod → the
 deployed `.env`), so the flip only bites where nothing declares a mode — and prod
-resolution still requires `REUTER_INI`/`etc/reuter.ini`, so a prod command
+resolution still requires `ROUTER_INI`/`etc/router.ini`, so a prod command
 cannot act without a resolvable prod connection file.
 
 ## Changes
@@ -35,4 +35,4 @@ cannot act without a resolvable prod connection file.
 ## Open items
 
 - Schema-only contract and sandbox lifecycle are unchanged; the per-instance
-  `var/sandbox/<name>-<guid>/reuter.ini` layout stays as-is.
+  `var/sandbox/<name>-<guid>/router.ini` layout stays as-is.

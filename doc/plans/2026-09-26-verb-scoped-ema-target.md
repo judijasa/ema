@@ -38,8 +38,8 @@ supersedes the `gate create on EMA_TARGET=prod` item in
 
 ### One-sided verbs resolve their own connection file
 
-- [x] `ema` — split resolution: `_prod_reuter_file()` (the prod file) and
-      `_load_section <file> <dbname>` (parse/eval one section); `_reuter_file()`
+- [x] `ema` — split resolution: `_prod_router_file()` (the prod file) and
+      `_load_section <file> <dbname>` (parse/eval one section); `_router_file()`
       + `_load_target()` stay the flag-driven pair for the name-addressed verbs.
 - [x] `ema` — `_sandbox_build`: load `_sandbox_ini "$key"` directly.
 - [x] `ema` — `_maybe_open_shell`: open the client in-process over the loaded
@@ -58,8 +58,8 @@ supersedes the `gate create on EMA_TARGET=prod` item in
 
 - [x] `ema` — `_cmd_status`: drop the `_is_sandbox` branch and print two
       labelled tables (sandbox instances, prod sections).
-- [x] `ema` — `_status_prod`: take the file from `_prod_reuter_file` instead of
-      the flag-driven `_reuter_file`, and degrade a missing prod file to a note
+- [x] `ema` — `_status_prod`: take the file from `_prod_router_file` instead of
+      the flag-driven `_router_file`, and degrade a missing prod file to a note
       rather than `exit 1` (it would otherwise kill the combined output).
 - [x] `ema` — print the instance path as the trailing column (`var/sandbox/<key>`;
       for prod `$EMA_PROD_BASE/<db>` when it exists on this host, `-` otherwise)
@@ -88,7 +88,7 @@ supersedes the `gate create on EMA_TARGET=prod` item in
 - [x] `ema` — delete `_cmd_drop` / `_help_drop`, the dispatch entry and the usage
       line, and reword the comments and error messages that pointed at it
       (`create`, `sandbox` build).
-- [x] `ema` — `_load_target` / `_reuter_file` have one consumer left (`mariadb`);
+- [x] `ema` — `_load_target` / `_router_file` have one consumer left (`mariadb`);
       collapse the resolver comments.
 - [x] `README.md` — drop the `drop` row; state that prod database deletion is a
       deliberate `DROP DATABASE` over `ema mariadb`.
@@ -105,7 +105,7 @@ supersedes the `gate create on EMA_TARGET=prod` item in
   accepted as an explicit escape hatch, but the dbname form must keep working.
 - **Dropping the dev shell's export:** still needs the name-addressed verbs to
   resolve by instance existence (`var/sandbox/<key>` present → sandbox) — the
-  model `doc/plans/2026-08-22-reuter-redesign.md` rejected for prod safety. Not
+  model `doc/plans/2026-08-22-router-redesign.md` rejected for prod safety. Not
   now; the export also serves the consumers' app layer.
 - **`_target()` error arm:** it `exit 1`s inside a `$( )` subshell, so a bogus
   `EMA_TARGET` prints the error and the caller continues (pre-existing; the same

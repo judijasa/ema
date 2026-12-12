@@ -28,7 +28,7 @@ List the local instances with state, from on-disk evidence (never a
 connection config):
 
   sandbox instances: each var/sandbox/<name>-<guid>/ instance — its server
-                     up/down (pid file), the age of its reuter.ini, and the
+                     up/down (pid file), the age of its router.ini, and the
                      instance path
   prod instances:    each $EMA_PROD_BASE/<name>/ instance provisioned on this
                      host — its server up/down (the mariadb@<name> systemd

@@ -68,7 +68,7 @@ TXT;
             $sandboxKey = $key;
             $conn = Connection::loadSection(SandboxServer::ini($key), $dbname);
         } else {
-            $conn = Connection::loadSection(ProdServer::reuterFile(), $dbname);
+            $conn = Connection::loadSection(ProdServer::routerFile(), $dbname);
         }
 
         if ($sandboxKey !== '') {

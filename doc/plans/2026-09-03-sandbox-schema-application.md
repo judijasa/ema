@@ -124,9 +124,9 @@ instance-generated secrets, so both dev and prod go through one emit path.
 - **Target/config resolution details:** `EMA_TARGET` is a binary sandbox/prod
   flag, but its exact spelling (set/unset vs two values) and the name/value
   set of the separate connection-file selector env (which today the old
-  `EMA_MODE=dev` did double duty for: `dev` → `var/reuter.local.ini`, else
-  `$REUTER_INI`/`etc/reuter.ini`) are still open.
-- **Sandbox instance registry:** file provenance (`var/reuter.local.ini` =
+  `EMA_MODE=dev` did double duty for: `dev` → `var/router.local.ini`, else
+  `$ROUTER_INI`/`etc/router.ini`) are still open.
+- **Sandbox instance registry:** file provenance (`var/router.local.ini` =
   sandbox) no longer implies one-instance-per-file once sandboxes are
   per-instance; a `meta.json`-style marker per instance may be needed for safe
   `status`/`gc` (open item carried from
