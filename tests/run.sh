@@ -12,6 +12,7 @@ tests=(
     test_mdb_prompt.sh
     test_php_cli_phase3.sh
     test_upgrade_consistency.sh
+    test_upgrade_consistency_volatile.sh
 )
 
 failed=0

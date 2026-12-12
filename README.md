@@ -182,10 +182,20 @@ revision whose change is not mirrored in its package is silently missing from a
 fresh database. `ema upgrade` enforces that contract before applying anything:
 it builds a fresh schema from the packages on one scratch database and, on
 another, replays the pending revisions over a structural clone of the existing
-database, then diffs the two. If they diverge (an unmirrored revision, or a
-drifted database), the upgrade is refused and nothing is applied. The scratch
-databases are always dropped, and the real database is never touched during the
-check.
+database, then diffs the two structure-only `mariadb-dump` outputs (tables,
+columns, indexes, foreign keys, views, triggers, routines and events — never
+data). Volatile, history-derived values (`AUTO_INCREMENT`, the dump account's
+`DEFINER`, and event `STARTS`/`ENDS` timestamps) are normalized out before the
+diff, and the `ema_revision` ledger is excluded, so the comparison is a pure
+schema diff. If they diverge (an unmirrored revision, or a drifted database),
+the upgrade is refused and nothing is applied. The scratch databases are always
+dropped, and the real database is never touched during the check.
+
+The volatile-value blacklist is MariaDB-version-sensitive and lives in
+`Sql::normalizeDump()` (precise, anchored patterns only): a new volatile token
+introduced by a MariaDB upgrade surfaces there as a spurious refusal — the gate
+fails closed, never silently passes — so after upgrading MariaDB, review that
+blacklist and extend it for any new runtime value the dump now emits.
 
 ```sql
 CREATE TABLE IF NOT EXISTS ema_revision (

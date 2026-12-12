@@ -141,11 +141,11 @@ table a pending revision then alters.
 - [x] `src/Cli/Support/Sql.php` — added `verifyUpgradeConsistency()`: when there
       are pending revisions, it builds a fresh schema from the packages on one
       scratch database and, on another, replays the pending revisions over a
-      structural clone of the existing database, then diffs a canonical
-      information_schema signature of the two. Divergence (an unmirrored
-      revision, or a drifted database) throws and refuses the upgrade; the
-      scratch databases are always dropped, and the real database is never
-      mutated.
+      structural clone of the existing database, then diffs the two
+      structure-only `mariadb-dump` outputs after normalizing out volatile
+      values (see `normalizeDump()`). Divergence (an unmirrored revision, or a
+      drifted database) throws and refuses the upgrade; the scratch databases
+      are always dropped, and the real database is never mutated.
 - [x] `src/Cli/Help.php` — `upgrade` summary line →
       "Apply pending schema packages & revisions to an existing database".
 
@@ -227,11 +227,16 @@ table a pending revision then alters.
 - **Pre-upgrade consistency gate** — when there are pending revisions, `upgrade`
   verifies on two scratch databases that a fresh package build equals the
   existing database with the pending revisions applied. The comparison is a
-  structural information_schema signature (tables, columns, indexes, foreign
-  keys, views, triggers; `ema_revision` excluded), never data. Divergence — an
-  unmirrored revision, or a drifted database — refuses the upgrade before
-  anything is applied; the scratch databases are always dropped and the real
-  database is never touched during the check.
+  structure-only `mariadb-dump` diff (tables, columns, indexes, foreign keys,
+  views, triggers, routines and events — never data) with volatile values
+  normalized out by `Sql::normalizeDump()` (`AUTO_INCREMENT`, the dump
+  account's `DEFINER`, event `STARTS`/`ENDS`) and `ema_revision` excluded via
+  `--ignore-table` at clone time. Divergence — an unmirrored revision, or a
+  drifted database — refuses the upgrade before anything is applied; the
+  scratch databases are always dropped and the real database is never touched
+  during the check. The blacklist is MariaDB-version-sensitive: a new volatile
+  token introduced by a MariaDB upgrade surfaces as a spurious refusal (the
+  gate fails closed), so review and extend the blacklist after upgrading.
 - **"No pending changes." scope** — an empty graph is the only case decidable
   without connecting; once a package is in the graph, `upgrade` must reach the
   database to know whether its guid is recorded (it still never provisions).

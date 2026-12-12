@@ -344,7 +344,7 @@ final class Sql
                 $conn->runRootSql($actualDb, "$dir/upgrade.sql");
             }
 
-            $actual = self::schemaSignature($conn, $actualDb);
+            $actual = self::normalizeDump($conn->dumpSchema($actualDb));
             if ($desired !== $actual) {
                 throw new Error(
                     "schema packages and pending revisions are inconsistent — refusing to upgrade.\n"
@@ -358,7 +358,8 @@ final class Sql
     }
 
     /**
-     * The desired head: a fresh scratch build from the packages at head.
+     * The desired head: a fresh scratch build from the packages at head,
+     * returned as a normalized structural dump (see normalizeDump()).
      *
      * @param list<string> $rootPkgs
      */
@@ -374,7 +375,7 @@ final class Sql
         } finally {
             @unlink($sqlFile);
         }
-        return self::schemaSignature($conn, $scratchDb);
+        return self::normalizeDump($conn->dumpSchema($scratchDb));
     }
 
     /** Apply a single package's SQL to a scratch database (FK-wrapped). */
@@ -393,47 +394,39 @@ final class Sql
     }
 
     /**
-     * A canonical structural signature of <dbname>: one ordered line per object
-     * (tables, columns, indexes, foreign keys, views, triggers), compared as
-     * text. Excludes the ema_revision tracking table (infrastructure, not
-     * schema). Structure only — no data.
+     * Canonical, diffable form of a schema dump: the volatile, history-derived
+     * values are stripped so two dumps of the same schema (built at different
+     * times or by different accounts) compare equal. The blacklist is
+     * MariaDB-version-sensitive: after a MariaDB upgrade a new volatile token
+     * in the dump surfaces here as a spurious diff (the gate fails closed),
+     * never as a silent pass — add it to the blacklist. The ema_revision
+     * ledger never reaches this point (cloneSchema ignores it), so it is not
+     * handled here.
      */
-    private static function schemaSignature(Connection $conn, string $dbname): string
+    private static function normalizeDump(string $dump): string
     {
-        $section = function (string $label, string $sql) use ($conn, $dbname): string {
-            $sql = str_replace('{db}', $dbname, $sql);
-            $rows = trim($conn->runRootEval('', $sql));
-            return $label . ($rows === '' ? '' : "\n" . $rows);
-        };
-
-        return implode("\n", [
-            $section('TABLES', "SELECT TABLE_NAME,TABLE_TYPE,ENGINE,TABLE_COLLATION"
-                . " FROM information_schema.TABLES WHERE TABLE_SCHEMA='{db}'"
-                . " AND TABLE_NAME<>'ema_revision' ORDER BY TABLE_NAME"),
-            $section('COLUMNS', "SELECT TABLE_NAME,ORDINAL_POSITION,COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,"
-                . "IFNULL(HEX(COLUMN_DEFAULT),''),EXTRA,CHARACTER_SET_NAME,COLLATION_NAME"
-                . " FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='{db}'"
-                . " AND TABLE_NAME<>'ema_revision' ORDER BY TABLE_NAME,ORDINAL_POSITION"),
-            $section('INDEXES', "SELECT TABLE_NAME,INDEX_NAME,NON_UNIQUE,SEQ_IN_INDEX,COLUMN_NAME,"
-                . "IFNULL(SUB_PART,''),IFNULL(INDEX_TYPE,'') FROM information_schema.STATISTICS"
-                . " WHERE TABLE_SCHEMA='{db}' AND TABLE_NAME<>'ema_revision'"
-                . " ORDER BY TABLE_NAME,INDEX_NAME,SEQ_IN_INDEX"),
-            $section('FKS', "SELECT TABLE_NAME,CONSTRAINT_NAME,COLUMN_NAME,REFERENCED_TABLE_NAME,"
-                . "REFERENCED_COLUMN_NAME,ORDINAL_POSITION FROM information_schema.KEY_COLUMN_USAGE"
-                . " WHERE TABLE_SCHEMA='{db}' AND REFERENCED_TABLE_NAME IS NOT NULL"
-                . " AND TABLE_NAME<>'ema_revision' ORDER BY CONSTRAINT_NAME,ORDINAL_POSITION"),
-            $section('VIEWS', "SELECT TABLE_NAME,HEX(VIEW_DEFINITION) FROM information_schema.VIEWS"
-                . " WHERE TABLE_SCHEMA='{db}' ORDER BY TABLE_NAME"),
-            $section('TRIGGERS', "SELECT TRIGGER_NAME,EVENT_MANIPULATION,EVENT_OBJECT_TABLE,"
-                . "ACTION_TIMING,HEX(ACTION_STATEMENT) FROM information_schema.TRIGGERS"
-                . " WHERE TRIGGER_SCHEMA='{db}' ORDER BY TRIGGER_NAME"),
-        ]);
+        $patterns = [
+            // Next AUTO_INCREMENT counter: runtime DML state, not declared schema.
+            // Fresh tables (counter=1) omit the clause, so consume the leading
+            // space too, else a populated table leaves a double space behind.
+            '/ AUTO_INCREMENT=\d+/',
+            // Dump-account provenance (views, triggers, routines, events).
+            '/ DEFINER=`[^`]+`@`[^`]+`/',
+            // Event schedule origin/end timestamps: filled from creation time
+            // when the DDL omits them, so they differ across builds.
+            '/ STARTS \'[^\']*\'/',
+            '/ ENDS \'[^\']*\'/',
+        ];
+        return preg_replace($patterns, '', $dump) ?? $dump;
     }
 
-    /** Clone the structure of $fromDb into the (empty) $toDb scratch database. */
+    /**
+     * Clone the structure of $fromDb into the (empty) $toDb scratch database,
+     * excluding the ema_revision tracking ledger (infrastructure, not schema).
+     */
     private static function cloneSchema(Connection $conn, string $fromDb, string $toDb): void
     {
-        $dump = $conn->dumpSchema($fromDb);
+        $dump = $conn->dumpSchema($fromDb, ['ema_revision']);
         if (trim($dump) === '') {
             return;
         }
@@ -461,13 +454,28 @@ final class Sql
         $conn->runRootEval('', "DROP DATABASE IF EXISTS $name;");
     }
 
-    /** A human-readable line diff of two structural signatures. */
+    /** A human-readable, count-aware line diff of two normalized structural dumps. */
     private static function diffSignature(string $desired, string $actual): string
     {
         $d = array_values(array_filter(preg_split('/\r?\n/', $desired) ?: [], fn(string $l): bool => $l !== ''));
         $a = array_values(array_filter(preg_split('/\r?\n/', $actual) ?: [], fn(string $l): bool => $l !== ''));
-        $onlyDesired = array_values(array_diff($d, $a));
-        $onlyActual = array_values(array_diff($a, $d));
+        $dCount = array_count_values($d);
+        $aCount = array_count_values($a);
+
+        $onlyDesired = [];
+        foreach ($dCount as $line => $n) {
+            $delta = $n - ($aCount[$line] ?? 0);
+            if ($delta > 0) {
+                $onlyDesired[] = ($delta > 1 ? $delta . '× ' : '') . $line;
+            }
+        }
+        $onlyActual = [];
+        foreach ($aCount as $line => $n) {
+            $delta = $n - ($dCount[$line] ?? 0);
+            if ($delta > 0) {
+                $onlyActual[] = ($delta > 1 ? $delta . '× ' : '') . $line;
+            }
+        }
 
         $lines = ['only in the package build (' . count($onlyDesired) . '):'];
         foreach (array_slice($onlyDesired, 0, 10) as $line) {

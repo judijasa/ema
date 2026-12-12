@@ -263,17 +263,19 @@ final class Connection
      * Dump the structure of <dbname> (no data) as SQL, over the resolved root
      * connection. Mirrors the runRootSql sudo fallback for system installs
      * whose root socket requires elevation.
+     *
+     * @param list<string> $ignoreTables table names to omit from the dump
      */
-    public function dumpSchema(string $dbname): string
+    public function dumpSchema(string $dbname, array $ignoreTables = []): string
     {
         $dump = self::dumpBinary();
-        $args = array_merge(
-            ['-u', 'root'],
-            $this->mariadbArgs(),
-            ['--no-data', '--skip-comments', '--skip-dump-date', '--skip-add-locks',
-                '--skip-add-drop-table', '--skip-set-charset', '--routines',
-                '--triggers', '--events', $dbname],
-        );
+        $flags = ['--no-data', '--skip-comments', '--skip-dump-date', '--skip-add-locks',
+            '--skip-add-drop-table', '--skip-set-charset', '--routines',
+            '--triggers', '--events'];
+        foreach ($ignoreTables as $table) {
+            $flags[] = '--ignore-table=' . $dbname . '.' . $table;
+        }
+        $args = array_merge(['-u', 'root'], $this->mariadbArgs(), $flags, [$dbname]);
 
         $first = Process::run(array_merge([$dump], $args));
         if ($first['code'] === 0) {
