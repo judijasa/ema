@@ -24,13 +24,13 @@ final class Revision extends AbstractCommand
 Usage: ema revision pkg/<name>-<GUID>
 
 Scaffold a one-shot revision for a local schema package: create
-rev/<date>-<name>-R0<GUID>/ (default.php + upgrade.sql), chain it to the
-package's current revision head, and rewire the package's default.php
+rev/<date>-<name>-R0<GUID>/ (default.php + an empty upgrade.sql), chain it to
+the package's current revision head, and rewire the package's default.php
 dependencies to point at the new head (the prior head is removed). The
-package's first revision copies its upgrade.sql verbatim (creating the
-tables); later revisions start with an empty upgrade.sql for the alteration.
-Revisions are applied exactly once per database by 'ema upgrade
-srv/<name>-<GUID>'.
+upgrade.sql always starts empty for the operator's migration: the package's own
+DDL is applied directly by 'ema create'/'ema upgrade', so copying it into a
+revision would duplicate it. Revisions are applied exactly once per database by
+'ema upgrade srv/<name>-<GUID>'.
 TXT;
     }
 
@@ -88,18 +88,10 @@ TXT;
         }
         file_put_contents("$revDir/default.php", $default);
 
-        // First revision bootstraps from the schema package's declarative DDL
-        // (verbatim copy, mirroring `scm revision`); later revisions start with
-        // an empty upgrade.sql for the operator's alteration.
-        if ($head === '' && is_file("$pkgDir/upgrade.sql")) {
-            $sql = file_get_contents("$pkgDir/upgrade.sql");
-            if ($sql === false) {
-                throw new Error("cannot read $pkgDir/upgrade.sql");
-            }
-        } else {
-            $sql = '';
-        }
-        if (file_put_contents("$revDir/upgrade.sql", $sql) === false) {
+        // Always an empty upgrade.sql: a schema package's own upgrade.sql is
+        // applied directly (and tracked) by `ema create` / `ema upgrade`, so
+        // copying it into the first revision would duplicate that DDL.
+        if (file_put_contents("$revDir/upgrade.sql", '') === false) {
             throw new Error("cannot write $revDir/upgrade.sql");
         }
 

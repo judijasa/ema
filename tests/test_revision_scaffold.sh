@@ -42,10 +42,9 @@ return new \Ema\Config\RevisionConfig();
 EOF
 php -l "$FIXTURE/rev/$rev1/default.php" >/dev/null || fail "rev1 default.php is not valid PHP"
 
-# First revision copies the schema package's upgrade.sql verbatim.
-diff -u - "$FIXTURE/rev/$rev1/upgrade.sql" <<'SQL' || fail "rev1 upgrade.sql not copied from schema"
-CREATE TABLE IF NOT EXISTS items_table (id INT);
-SQL
+# Every revision starts empty: the package's own DDL is applied directly by
+# create/upgrade, so a revision never copies it.
+[[ ! -s "$FIXTURE/rev/$rev1/upgrade.sql" ]] || fail "rev1 upgrade.sql should be empty"
 
 # Package references only the new head.
 grep -Fq "dependencies: ['$rev1']" pkg/items-2A3B4C5D6E7F8091/default.php \

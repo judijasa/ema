@@ -137,13 +137,17 @@ first (see `doc/system/replica-bootstrap.md`).
 
 ## Revisions (`rev/`)
 
-A revision is an **imperative, one-shot** migration that mutates an
-already-materialized database: `rev/<date>-<name>-R0<GUID>/` holding a
+A revision is an **imperative, one-shot** schema change (DDL only) that mutates
+an already-materialized database: `rev/<date>-<name>-R0<GUID>/` holding a
 `default.php` (returning a typed `RevisionConfig`) and an `upgrade.sql` of
-migration statements (`ALTER TABLE …`, `UPDATE …`). It is the data-preserving
-path — a schema package's `upgrade.sql` is idempotent target-state
-(`CREATE OR REPLACE`), and `ema create` rebuilds from scratch, so neither
-migrates a live database without dropping data.
+`CREATE` / `ALTER` / `DROP` statements. Data migrations (`INSERT` / `UPDATE` /
+`DELETE`) are **not** schema changes and are never registered in `rev/`.
+Revisions and schema packages are the two halves of one story: `ema create`
+applies the packages
+once (recording each guid) and baselines the reachable revisions (recording
+each guid without running DDL, since the packages already encode the change);
+`ema upgrade` applies the packages added since, then the pending revisions —
+both tracked, so neither ever re-runs against a live database.
 
 A revision is registered by wiring it into the migrated schema package: that
 package's `default.php` `dependencies` holds the revision **head** (the newest
@@ -152,21 +156,36 @@ immediately prior revision. Ordering is by `dependencies`, never by the date in
 the folder name (the `<date>` is a human label only).
 
 `ema revision pkg/<name>-<GUID>` scaffolds `rev/<date>-<name>-R0<GUID>/`
-(a `default.php` returning `RevisionConfig` plus an `upgrade.sql`), chains it to
-the package's current head, and rewires the package's `default.php` to point at
-the new head (the prior head is removed). The package's first revision copies
-its `upgrade.sql` verbatim (creating its tables); later revisions start with an
-empty `upgrade.sql` for the alteration. The `R0<GUID>` is a fresh GUID, not the
-migrated package's `S0<GUID>`.
+(a `default.php` returning `RevisionConfig` plus an empty `upgrade.sql` for the
+operator's DDL), chains it to the package's current head, and rewires the
+package's `default.php` to point at the new head (the prior head is removed).
+The `upgrade.sql` always starts empty: the package's own DDL is applied directly
+by `ema create`/`ema upgrade`, so copying it into a revision would duplicate it.
+The `R0<GUID>` is a fresh GUID, not the migrated package's `S0<GUID>`.
 
-`ema upgrade srv/<name>-<GUID>` (existing database) applies **pending revisions
-only**, in dependency order, each exactly once. It creates the tracking table
-`ema_revision` idempotently (the `ema_` prefix is reserved), topo-sorts the
-revisions reachable from the target's schema graph, runs each unrecorded
-revision's `upgrade.sql`, and inserts a tracking row keyed by its GUID. Schema
-packages are not re-run. `ema create` stays schema-only (a fresh database
-materializes the final structure from the idempotent `CREATE OR REPLACE`;
-revisions would fail on tables that do not exist yet).
+`ema upgrade srv/<name>-<GUID>` (existing database) is the single post-create
+schema verb: it applies the **schema packages** whose guid is not yet recorded,
+then the **pending revisions**, in dependency order, each exactly once. It
+creates the tracking table `ema_revision` idempotently (the `ema_` prefix is
+reserved), topo-sorts both graphs, runs each unrecorded package's or revision's
+`upgrade.sql`, and inserts a tracking row keyed by its guid — packages before
+revisions, since a new package may define a table a pending revision then
+alters. A recorded package is never re-run, which is why a package's
+`upgrade.sql` is plain `CREATE` (optionally `IF NOT EXISTS`) and never the
+destructive `CREATE OR REPLACE`: re-running that would drop the table and its
+rows. `ema create` applies and records the packages once and baselines the
+reachable revisions — it records each revision's guid without running its DDL,
+on the assumption that the packages already encode the post-revision shape. A
+fresh database is therefore at the revision head the moment `create` returns:
+no immediate `upgrade`, no backfill. This makes the policy a hard contract — a
+revision whose change is not mirrored in its package is silently missing from a
+fresh database. `ema upgrade` enforces that contract before applying anything:
+it builds a fresh schema from the packages on one scratch database and, on
+another, replays the pending revisions over a structural clone of the existing
+database, then diffs the two. If they diverge (an unmirrored revision, or a
+drifted database), the upgrade is refused and nothing is applied. The scratch
+databases are always dropped, and the real database is never touched during the
+check.
 
 ```sql
 CREATE TABLE IF NOT EXISTS ema_revision (
@@ -176,6 +195,17 @@ CREATE TABLE IF NOT EXISTS ema_revision (
     PRIMARY KEY (guid)
 );
 ```
+
+One row per applied schema package (`name = <name>-<GUID>`, e.g.
+`items-2A3B4C5D6E7F8091`) or revision (`name = <date>-<name>-R0<GUID>`), keyed
+by the trailing 16-char guid of its ref. The row is inserted only after that
+package/revision's DDL succeeds, so a mid-way failure leaves it re-runnable.
+
+A database built by an ema that predates this ledger has its tables but no
+`ema_revision` rows, so the first `ema upgrade` would collide on plain
+`CREATE`. Migrate it with a one-time **backfill**: `INSERT` the guids of the
+packages already applied into `ema_revision`. No DDL is re-run and no database
+is dropped.
 
 `rev/` is local-only, like `srv/` — consumer-owned data, never shipped through
 Composer.
@@ -203,8 +233,8 @@ Schema packages:
 | `ema database <name>` | Create an `srv/<name>-<GUID>/` package (default definition) |
 | `ema inspect <root-pkg>` | Show the schema dependency graph (wrapper over `src/sort_schemas.php`) |
 | `ema deps <root-pkg>` | List schema packages in topological order |
-| `ema revision pkg/<name>-<GUID>` | Scaffold a one-shot revision in `rev/` and rewire the package's revision head |
-| `ema upgrade srv/<name>-<GUID>` | Apply pending revisions to an existing database, once each (tracked) |
+| `ema revision pkg/<name>-<GUID>` | Scaffold a one-shot revision in `rev/` (empty `upgrade.sql`) and rewire the package's revision head |
+| `ema upgrade srv/<name>-<GUID>` | Apply pending schema packages, then revisions, to an existing database, once each (tracked) |
 
 Every command supports `--help`. Flags share one parser with `EMA_*` env
 fallbacks: `-f/--force` (`EMA_FORCE`), `-q/--quiet` (`EMA_QUIET`),
@@ -239,9 +269,9 @@ On success it prints the `[mariadb:<instance>]` section values (`SERVER`/`PORT`/
 <instance>`). `ema create -n`/`--dry-run` prints the SQL that would
 run (bootstrap + dependency graph in topological order) without provisioning
 or running it. The data-preserving path is `ema upgrade
-srv/<name>-<GUID>`, which applies pending `rev/` revisions to an existing
-database (see Revisions); a schema change itself still means delete +
-recreate, since schema packages are create-only.
+srv/<name>-<GUID>`, which applies the schema packages added since `create`
+(recording each guid) and then the pending `rev/` revisions to an existing
+database (see Revisions) — a schema change never means delete + recreate.
 
 Destructive operations are deliberately narrow — ema destroys sandbox
 instances and nothing else:

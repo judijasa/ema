@@ -31,17 +31,23 @@ Usage: ema create srv/<name>-<GUID> [flags]
 Provision a prod database from a database package: ensure the package's own
 MariaDB instance exists and is running (datadir, /etc/<instance>/my.cnf, an
 auto-picked TCP port, the mariadb@<instance> systemd unit), then create the
-database (dbname/charset/collation) and apply the schema-package dependency
-graph in topological order. On success the connectivity section (SERVER/PORT/
-MYSQL_UNIX_PORT/DBNAME under an [<instance>] header — the header is the
-instance, DBNAME the schema it serves) is printed for the operator to record
-in the consumer's manual router.ini. Schema only — users/grants are consumer
-policy and are never created by ema.
+database (dbname/charset/collation) and apply each schema package in the
+dependency graph in topological order, recording its guid in ema_revision, and
+baseline the reachable rev/ revision chain (record each revision's guid without
+running its DDL — a package's upgrade.sql already encodes the post-revision
+shape, so the fresh database is at the revision head immediately). On
+success the connectivity section (SERVER/PORT/MYSQL_UNIX_PORT/DBNAME under an
+[<instance>] header — the header is the instance, DBNAME the schema it serves)
+is printed for the operator to record in the consumer's manual router.ini.
+Schema only — users/grants are consumer policy and are never created by ema.
 
 Always operates on prod (build a sandbox with 'ema sandbox
 srv/<name>-<GUID>'). Create-only: refuses when the database already exists
-(delete it first over the section's socket). There is no reapply/upgrade
-surface — change a database with imperative SQL or delete + recreate.
+(delete it first over the section's socket). Every later schema change goes
+through 'ema upgrade srv/<name>-<GUID>' — a package added after this create, or
+a rev/ revision — never through a second create. Because a recorded package is
+never re-applied, a package's upgrade.sql must be plain CREATE (optionally
+IF NOT EXISTS), never the destructive CREATE OR REPLACE.
 
 Flags:
   -n, --dry-run     Print the SQL that would run, without provisioning or running it
@@ -128,24 +134,33 @@ TXT;
         $binlog = $db['binlog'] ? 'yes' : 'no';
         $expire = (string) ($db['binlog_expire_days'] ?? 7);
 
-        // Build the bootstrap + dependency SQL up front (no connection needed),
-        // so --dry-run can print it without provisioning anything.
+        // The package list is computed once: the real apply walks it package by
+        // package (recording each guid), while --dry-run prints the single
+        // concatenated build. The revision chain is also computed once: create
+        // baselines it (records each guid, never runs DDL) because the packages
+        // already encode the post-revision shape.
+        $packages = \build_dependency_graph_roots($deps)->topological_sort();
+        $revisions = \build_revision_graph_roots($deps)->topological_sort();
+
+        // Build the bootstrap up front (no connection needed), so --dry-run can
+        // print it without provisioning anything.
         $bootstrapFile = self::tempFile('ema_create_');
         Sql::buildSrvBootstrapSql($srvDir, $bootstrapFile);
-        $applyFile = '';
-        if (count($deps) > 0) {
-            $applyFile = self::tempFile('ema_create_');
-            Sql::buildSchemaSql($dbname, $applyFile, $deps);
-        }
 
         if ($dryRun) {
             echo self::readFile($bootstrapFile);
-            if ($applyFile !== '') {
-                echo self::readFile($applyFile);
-            }
             @unlink($bootstrapFile);
-            if ($applyFile !== '') {
+            if (count($packages) > 0) {
+                $applyFile = self::tempFile('ema_create_');
+                Sql::buildSchemaSql($dbname, $applyFile, $deps);
+                echo self::readFile($applyFile);
                 @unlink($applyFile);
+            }
+            if (count($revisions) > 0) {
+                echo "Baseline revisions (recorded in ema_revision, DDL not run):\n";
+                foreach ($revisions as $rev) {
+                    echo "  $rev\n";
+                }
             }
             return 0;
         }
@@ -155,22 +170,18 @@ TXT;
         $conn->mariadbArgs();
         if ($conn->databaseExists($dbname)) {
             @unlink($bootstrapFile);
-            if ($applyFile !== '') {
-                @unlink($applyFile);
-            }
             throw new Error("database '$dbname' already exists — ema create is create-only (drop it first: DROP DATABASE $dbname)");
         }
         if ($verbose) {
             fwrite(STDERR, "Creating database: $dbname\n");
         }
         $conn->runRootSql('', $bootstrapFile);
-        if ($applyFile !== '') {
-            $conn->runRootSql($dbname, $applyFile);
-        }
         @unlink($bootstrapFile);
-        if ($applyFile !== '') {
-            @unlink($applyFile);
-        }
+        // Track each package guid as it applies, then baseline the revision
+        // chain (record each guid, never run DDL): a later `ema upgrade` then
+        // applies only the packages added after this create.
+        Sql::applySchemaPackages($conn, $dbname, $packages, $verbose);
+        Sql::baselineRevisions($conn, $dbname, $revisions, $verbose);
         if (!$quiet) {
             echo "Created database: $dbname\n";
         }

@@ -94,25 +94,35 @@ echo "$values_out" | grep -Fq 'PORT=3307' || fail "values missing PORT"
 echo "$values_out" | grep -Fq 'DBNAME=test' || fail "values missing DBNAME"
 
 # --- 4. upgrade discovery -----------------------------------------------------
-upgrade_none="$(php "$EMA_PHP" upgrade srv/test-D01B9X95PUIWQ60Q)"
-echo "$upgrade_none" | grep -Fq 'No pending revisions.' || fail "upgrade no-revisions message wrong"
+# Only an empty graph (no packages, no revisions) is "nothing to do" — and
+# upgrade never provisions.
+mkdir -p srv/empty-A0A0A0A0A0A0A0A0
+cat > srv/empty-A0A0A0A0A0A0A0A0/default.php <<'PHP'
+<?php
+return new \Ema\Config\DatabaseConfig(dbname: 'empty');
+PHP
+upgrade_none="$(php "$EMA_PHP" upgrade srv/empty-A0A0A0A0A0A0A0A0)"
+echo "$upgrade_none" | grep -Fq 'No pending changes.' || fail "upgrade no-changes message wrong"
+[[ ! -d "$FIXTURE/var/sandbox" ]] || fail "upgrade had side effects"
 
-# Scaffold one revision so the graph has a pending revision (but no prod
-# instance yet -> upgrade must refuse without provisioning).
-php "$EMA_PHP" revision pkg/demo-1F2E3D4C5B6A7980 >/dev/null
-rev_dir="$(find rev -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | head -1)"
-[[ -n "$rev_dir" ]] || fail "revision scaffold produced no dir"
-
+# A graph with a package (pending or already recorded — unknown before
+# connecting) but no prod instance must refuse, never provision.
 upgrade_err="$(php "$EMA_PHP" upgrade srv/test-D01B9X95PUIWQ60Q 2>&1 || true)"
 echo "$upgrade_err" | grep -Fq "no prod instance for 'test'" || fail "upgrade missing no-instance error"
 
-# --- 5. upgrade apply (Sql::applyRevisions against a sandbox) ----------------
+# Scaffold one revision so the graph has a pending revision too.
+php "$EMA_PHP" revision pkg/demo-1F2E3D4C5B6A7980 >/dev/null
+rev_dir="$(find rev -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | head -1)"
+[[ -n "$rev_dir" ]] || fail "revision scaffold produced no dir"
+[[ ! -s "rev/$rev_dir/upgrade.sql" ]] || fail "revision scaffold copied the package's upgrade.sql"
+
+# --- 5. upgrade apply (Sql::applySchemaPackages + applyRevisions) ------------
 cat > "rev/$rev_dir/upgrade.sql" <<'SQL'
 CREATE TABLE IF NOT EXISTS rev_check (n INT);
 INSERT INTO rev_check (n) VALUES (1);
 SQL
 
-# The sandbox build is schema-only (revisions skipped).
+# The sandbox build is schema-only + untracked (revisions skipped).
 php "$EMA_PHP" sandbox srv/test-D01B9X95PUIWQ60Q -n -q >/dev/null
 [[ -d "var/sandbox/$sandbox_key" ]] || fail "sandbox build did not create the instance"
 
@@ -135,21 +145,48 @@ $conn = \Ema\Cli\Support\Connection::forUnixSocket($sock);
 $conn->mariadbArgs();
 
 check($conn->databaseExists('test'), "database 'test' missing after sandbox build");
+check(trim($conn->runRootEval('test', "SHOW TABLES LIKE 'ema_revision';")) === '', "sandbox build created ema_revision");
+
+$packages = \build_dependency_graph_roots(['demo-1F2E3D4C5B6A7980'])->topological_sort();
+check($packages === ['demo-1F2E3D4C5B6A7980'], "unexpected package order: " . implode(' ', $packages));
 
 $revisions = \build_revision_graph_roots(['demo-1F2E3D4C5B6A7980'])->topological_sort();
 check(count($revisions) === 1, "expected 1 revision, got " . count($revisions));
+$revName = $revisions[0];
+$revGuid = substr($revName, -16);
+
+// Mirror `ema create` on a fresh database: bootstrap, then the tracked
+// per-package apply records each guid, then the revision chain is baselined
+// (recorded without running DDL).
+$conn->runRootEval('', 'CREATE DATABASE create_check;');
+\Ema\Cli\Support\Sql::applySchemaPackages($conn, 'create_check', $packages, false);
+\Ema\Cli\Support\Sql::baselineRevisions($conn, 'create_check', $revisions, false);
+check(trim($conn->runRootEval('create_check', "SHOW TABLES LIKE 'items_table';")) === 'items_table', "create-path apply did not create the package's table");
+check(trim($conn->runRootEval('create_check', 'SELECT COUNT(*) FROM ema_revision;')) === '2', "create path did not record the baseline revision (package + revision)");
+check(trim($conn->runRootEval('create_check', "SELECT name FROM ema_revision WHERE guid = '$revGuid';")) === $revName, "create-path baseline revision name wrong");
+check(trim($conn->runRootEval('create_check', "SHOW TABLES LIKE 'rev_check';")) === '', "create path ran the revision's DDL (rev_check present)");
+
+// `ema upgrade` applies new packages first, then pending revisions.
+\Ema\Cli\Support\Sql::applySchemaPackages($conn, 'test', $packages, false);
+check(trim($conn->runRootEval('test', 'SELECT COUNT(*) FROM ema_revision;')) === '1', "package guid not tracked in ema_revision");
 
 \Ema\Cli\Support\Sql::applyRevisions($conn, 'test', $revisions, false);
 
-check(trim($conn->runRootEval('test', 'SELECT COUNT(*) FROM ema_revision;')) === '1', "ema_revision row count != 1");
+check(trim($conn->runRootEval('test', 'SELECT COUNT(*) FROM ema_revision;')) === '2', "ema_revision row count != 2 (package + revision)");
+check(trim($conn->runRootEval('test', 'SELECT name FROM ema_revision WHERE guid = \'1F2E3D4C5B6A7980\';')) === 'demo-1F2E3D4C5B6A7980', "package tracking name wrong");
 check(trim($conn->runRootEval('test', 'SELECT n FROM rev_check;')) === '1', "rev_check value wrong");
 
-// apply-once idempotency: re-running is a silent no-op.
+// apply-once idempotency: re-running both paths is a silent no-op.
+\Ema\Cli\Support\Sql::applySchemaPackages($conn, 'test', $packages, false);
 \Ema\Cli\Support\Sql::applyRevisions($conn, 'test', $revisions, false);
-check(trim($conn->runRootEval('test', 'SELECT COUNT(*) FROM ema_revision;')) === '1', "ema_revision row count changed on re-run");
+check(trim($conn->runRootEval('test', 'SELECT COUNT(*) FROM ema_revision;')) === '2', "ema_revision row count changed on re-run");
 PHP
 )"
 
+echo "$apply_out" | grep -Fq "Applied demo-1F2E3D4C5B6A7980" || fail "applySchemaPackages printed no 'Applied' line (got: '$apply_out')"
 echo "$apply_out" | grep -Fq "Applied $rev_dir" || fail "applyRevisions printed no 'Applied' line (got: '$apply_out')"
+# create_check package + test package + revision; the second pass adds nothing.
+applied_lines="$(echo "$apply_out" | grep -c '^Applied ')"
+[[ "$applied_lines" -eq 3 ]] || fail "unexpected apply count $applied_lines (want 3) — re-apply was not a no-op"
 
 echo "PASS: phase3 CLI (create dry-run, values, upgrade discovery + apply)"

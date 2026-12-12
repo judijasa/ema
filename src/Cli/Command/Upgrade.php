@@ -11,9 +11,10 @@ use Ema\Cli\Support\Repo;
 use Ema\Cli\Support\Sql;
 
 /**
- * `ema upgrade srv/<name>-<GUID>` — apply pending revisions to an existing
- * database, once each, in dependency order. Mirrors the bash `_cmd_upgrade` +
- * `_apply_revisions`.
+ * `ema upgrade srv/<name>-<GUID>` — the single post-create schema verb: verify
+ * package/revision consistency on scratch databases, then apply pending schema
+ * packages, then pending revisions, to an existing database, once each, in
+ * dependency order.
  */
 final class Upgrade extends AbstractCommand
 {
@@ -27,13 +28,21 @@ final class Upgrade extends AbstractCommand
         return <<<'TXT'
 Usage: ema upgrade srv/<name>-<GUID> [-q] [-v]
 
-Apply pending revisions to an existing database, once each, in dependency
-order. Discovers the revisions reachable from the target srv/ schema graph
-(revision refs in package `dependencies`), topo-sorts them over each revision's
-own prior-revision `dependencies`, then for every revision whose guid is not yet
-recorded in ema_revision runs its upgrade.sql and inserts a tracking row.
-Schema packages are NOT applied. The prod instance (and its database) must
-already exist — run 'ema create srv/<name>-<GUID>' first.
+Apply pending schema changes to an existing database, once each, in dependency
+order: first the schema packages whose guid is not yet recorded in
+ema_revision (a package added after `create`), then the pending revisions
+reachable from the target srv/ schema graph (revision refs in package
+`dependencies`), topo-sorted over each revision's own prior-revision
+`dependencies`. Packages apply before revisions, since a new package may define
+a table a pending revision then alters. Every applied package/revision gets a
+tracking row, so a re-run skips it.
+
+Before applying anything, ema verifies consistency on scratch databases: a
+fresh build from the packages must equal the existing database after the
+pending revisions are applied. If they diverge (a revision not mirrored by the
+equivalent package change), the upgrade is refused and nothing is applied. The
+prod instance (and its database) must already exist — run 'ema create
+srv/<name>-<GUID>' first.
 TXT;
     }
 
@@ -65,10 +74,11 @@ TXT;
             throw new Error("srv/$ref/default.php has no dbname");
         }
 
+        $packages = \build_dependency_graph_roots($defs['dependencies'])->topological_sort();
         $revisions = \build_revision_graph_roots($defs['dependencies'])->topological_sort();
-        if (count($revisions) === 0) {
+        if (count($packages) === 0 && count($revisions) === 0) {
             if (!$quiet) {
-                echo "No pending revisions.\n";
+                echo "No pending changes.\n";
             }
             return 0;
         }
@@ -84,6 +94,8 @@ TXT;
         if (!$conn->databaseExists($dbname)) {
             throw new Error("database '$dbname' does not exist on instance '$instance' — run 'ema create srv/$ref' first");
         }
+        Sql::verifyUpgradeConsistency($conn, $dbname, $defs['dependencies'], $packages, $revisions);
+        Sql::applySchemaPackages($conn, $dbname, $packages, $verbose);
         Sql::applyRevisions($conn, $dbname, $revisions, $verbose);
         if (!$quiet) {
             echo "Upgrade complete for $dbname.\n";

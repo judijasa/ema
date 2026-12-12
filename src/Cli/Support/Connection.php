@@ -260,6 +260,40 @@ final class Connection
     }
 
     /**
+     * Dump the structure of <dbname> (no data) as SQL, over the resolved root
+     * connection. Mirrors the runRootSql sudo fallback for system installs
+     * whose root socket requires elevation.
+     */
+    public function dumpSchema(string $dbname): string
+    {
+        $dump = self::dumpBinary();
+        $args = array_merge(
+            ['-u', 'root'],
+            $this->mariadbArgs(),
+            ['--no-data', '--skip-comments', '--skip-dump-date', '--skip-add-locks',
+                '--skip-add-drop-table', '--skip-set-charset', '--routines',
+                '--triggers', '--events', $dbname],
+        );
+
+        $first = Process::run(array_merge([$dump], $args));
+        if ($first['code'] === 0) {
+            return $first['stdout'];
+        }
+        $sudo = Process::run(array_merge(['sudo', 'env', 'PATH=' . (string) getenv('PATH'), 'MYSQL_UNIX_PORT=' . $this->mysqlUnixPort, $dump], $args));
+        if ($sudo['code'] !== 0) {
+            $msg = trim($sudo['stderr']);
+            throw new Error($msg !== '' ? $msg : "failed to dump the schema of '$dbname'");
+        }
+        return $sudo['stdout'];
+    }
+
+    /** The schema dump binary (mariadb-dump, or mysqldump when DBMS=mysql). */
+    private static function dumpBinary(): string
+    {
+        return self::dbms() === 'mysql' ? 'mysqldump' : 'mariadb-dump';
+    }
+
+    /**
      * True when database <dbname> exists on the resolved connection
      * (information_schema.SCHEMATA). SELECT only.
      */
@@ -270,8 +304,9 @@ final class Connection
     }
 
     /**
-     * Apply the schema-package dependency graph rooted at $rootPkgs to $dbname
-     * (non-destructive: CREATE OR REPLACE, no DROP).
+     * Apply the schema-package dependency graph rooted at $rootPkgs to $dbname,
+     * concatenated and untracked (no ema_revision): the sandbox is disposable
+     * and always built fresh, so packages re-apply on every build.
      *
      * @param list<string> $rootPkgs
      */

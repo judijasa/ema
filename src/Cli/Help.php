@@ -37,7 +37,7 @@ Schema packages:
   inspect <root-pkg>          Show the schema dependency graph
   deps <root-pkg>             List schema packages in topological order
   revision pkg/<name>-<GUID>  Scaffold a new revision package in rev/
-  upgrade srv/<name>-<GUID>   Apply pending revisions to an existing database
+  upgrade srv/<name>-<GUID>   Apply pending schema packages & revisions to an existing database
 
 Options:
   -h, --help             Show this help message and exit
