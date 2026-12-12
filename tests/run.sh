@@ -10,6 +10,7 @@ tests=(
     test_revision_scaffold.sh
     test_revision_apply.sh
     test_mdb_prompt.sh
+    test_php_cli_phase3.sh
 )
 
 failed=0

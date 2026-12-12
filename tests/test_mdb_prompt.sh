@@ -4,11 +4,10 @@ set -euo pipefail
 # `ema mdb` names the interactive client's prompt: the instance for a prod
 # section (--prompt='<instance>> '), `sandbox` for a sandbox instance
 # (--prompt='sandbox> '). A stub client prints its argv, so no server is
-# needed.
+# needed. Driven through the shipped `ema` entry (the launcher → PHP CLI).
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-EMA_PHP="$REPO_ROOT/bin/ema.php"
-EMA_BASH="$REPO_ROOT/ema"
+EMA="$REPO_ROOT/ema"
 
 fail() { echo "FAIL: $1" >&2; exit 1; }
 
@@ -36,18 +35,16 @@ MYSQL_UNIX_PORT=/tmp/ema-test.sock
 INI
 
 check_cli() {
-    local label="$1" out
-    shift
+    local out
     # stdin is never a terminal: an interactive sandbox shell would ask to
     # remove the instance and block waiting for an answer.
     out="$(PATH="$FIXTURE/stubs:$PATH" EMA_PROD_BASE="$FIXTURE/prod" "$@" mdb test </dev/null)" \
-        || fail "$label: ema mdb test failed"
+        || fail "ema mdb test failed"
     grep -Fxq -- '--prompt=test> ' <<<"$out" \
-        || fail "$label: instance prompt arg missing (client argv: $out)"
+        || fail "instance prompt arg missing (client argv: $out)"
 }
 
-check_cli php php "$EMA_PHP"
-check_cli bash "$EMA_BASH"
+check_cli "$EMA"
 
 # A sandbox instance names itself `sandbox`, not the instance.
 mkdir -p var/sandbox/test-D01B9X95PUIWQ60Q
@@ -60,15 +57,13 @@ MYSQL_UNIX_PORT=/tmp/ema-test-sandbox.sock
 INI
 
 check_sandbox() {
-    local label="$1" out
-    shift
+    local out
     out="$(PATH="$FIXTURE/stubs:$PATH" EMA_TARGET=sandbox "$@" mdb test </dev/null)" \
-        || fail "$label: EMA_TARGET=sandbox ema mdb test failed"
+        || fail "EMA_TARGET=sandbox ema mdb test failed"
     grep -Fxq -- '--prompt=sandbox> ' <<<"$out" \
-        || fail "$label: sandbox prompt arg missing (client argv: $out)"
+        || fail "sandbox prompt arg missing (client argv: $out)"
 }
 
-check_sandbox php php "$EMA_PHP"
-check_sandbox bash "$EMA_BASH"
+check_sandbox "$EMA"
 
 echo "ok: ema mdb prompts with the instance name (prod) or sandbox (sandbox)"

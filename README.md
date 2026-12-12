@@ -271,7 +271,7 @@ exactly as it would in a consumer, with only the data being this repo's own
 
 The one structural difference vs. an external consumer: ema does not consume
 itself through Composer — its Makefile and shell invoke the local copies
-(the in-tree `ema` script and `src/`); `bin/dev/init-cluster.sh` is also
+(the in-tree `ema` launcher, `bin/ema.php`, and `src/`); `bin/dev/init-cluster.sh` is also
 shipped (via Composer `bin`) for consumers' own data-dir init. **ema owns the mechanism
 (the CLI and the MariaDB dev-init); the consumer (or this repo, standalone)
 owns the data and policy.**
