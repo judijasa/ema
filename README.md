@@ -41,11 +41,12 @@ Sandboxes are create-only: `ema sandbox <target>` refuses when the instance
 already exists (`ema gc var/sandbox/<name>-<guid>` first, then rebuild).
 
 Connections use the selected section's `MYSQL_UNIX_PORT` (local socket) when
-the section defines it, otherwise `SERVER`/`PORT` (TCP). The section is
-authoritative: an exported `MYSQL_UNIX_PORT` in the shell does not override a
-section that lacks the key. On the prod DB host, each `[mariadb:<dbname>]` section
-carries `MYSQL_UNIX_PORT` so `ema mdb <name>` (run as root over the
-socket) works, while the app layer keeps reading `.env` and stays on TCP.
+the section defines one (sandboxes do), otherwise `SERVER`/`PORT` (TCP). The
+section is authoritative: an exported `MYSQL_UNIX_PORT` in the shell does not
+override a section that lacks the key. Prod sections carry no socket key: on
+the prod DB host `ema mdb <name>` derives the instance's socket
+(`$EMA_PROD_BASE/<name>/mysql.sock`) and connects as root over it, while the
+app layer keeps reading `.env` and stays on TCP.
 
 `ema mdb <db>` follows its section to the instance: when the prod instance
 exists on this host (`$EMA_PROD_BASE/<db>/`, the path `ema status` prints) the
@@ -62,7 +63,7 @@ Prod databases get their own MariaDB instance, named after the package:
 `ema create srv/<name>-<GUID>` provisions it (datadir/socket, an auto-picked
 TCP port, started under the host's `mariadb@<instance>` systemd unit) and then
 creates the database and applies its schema. On success it emits the
-`[mariadb:<instance>]` connectivity section (`SERVER`/`PORT`/`MYSQL_UNIX_PORT`/`DBNAME` —
+`[mariadb:<instance>]` connectivity section (`SERVER`/`PORT`/`DBNAME` —
 the header is mariadb:<instance>, `DBNAME` the schema it serves) for the operator to
 record in the consumer's manual router.ini; `ema values <instance>` re-prints
 those values (recovery). The transport (e.g. ZeroTier) is whatever `SERVER`
@@ -275,7 +276,7 @@ refuses — `ema gc var/sandbox/<name>-<guid>` first, then recreate.
 auto-picked port, started under the host's `mariadb@<instance>` unit) before
 creating the database and applying its schema.
 On success it prints the `[mariadb:<instance>]` section values (`SERVER`/`PORT`/
-`MYSQL_UNIX_PORT`/`DBNAME`) to record in router.ini (see `ema values
+`DBNAME`) to record in router.ini (see `ema values
 <instance>`). `ema create -n`/`--dry-run` prints the SQL that would
 run (bootstrap + dependency graph in topological order) without provisioning
 or running it. The data-preserving path is `ema upgrade

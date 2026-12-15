@@ -134,6 +134,16 @@ final class Connection
         return $this->mariadbTcp;
     }
 
+    /**
+     * Point the connection at an explicit unix socket. Used for a prod
+     * instance on this host, whose router.ini section carries no
+     * MYSQL_UNIX_PORT: the socket is derived from the base dir instead.
+     */
+    public function setSocket(string $socket): void
+    {
+        $this->mysqlUnixPort = $socket;
+    }
+
     public function setUser(string $user): void
     {
         $this->mariadbUser = $user;
@@ -194,9 +204,9 @@ final class Connection
 
     /**
      * Off-host prod connection: the instance is not on this host, so the
-     * section's TCP endpoint is the only way in (its MYSQL_UNIX_PORT names a
-     * socket on the instance's own host, not here). DBUSER is required — ema
-     * never reaches an off-host instance as root.
+     * section's TCP endpoint is the only way in (a socket key, when present,
+     * names a socket on the instance's own host, not here). DBUSER is required
+     * — ema never reaches an off-host instance as root.
      */
     public function offhostConnect(): void
     {

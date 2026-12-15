@@ -36,7 +36,7 @@ dependency graph in topological order, recording its guid in ema_revision, and
 baseline the reachable rev/ revision chain (record each revision's guid without
 running its DDL — a package's upgrade.sql already encodes the post-revision
 shape, so the fresh database is at the revision head immediately). On
-success the connectivity section (SERVER/PORT/MYSQL_UNIX_PORT/DBNAME under an
+success the connectivity section (SERVER/PORT/DBNAME under an
 [<instance>] header — the header is the instance, DBNAME the schema it serves)
 is printed for the operator to record in the consumer's manual router.ini.
 Schema only — users/grants are consumer policy and are never created by ema.
@@ -185,7 +185,7 @@ TXT;
         if (!$quiet) {
             echo "Created database: $dbname\n";
         }
-        ProdServer::printValues($instance, $dbname, $provisioned['port'], $provisioned['socket']);
+        ProdServer::printValues($instance, $dbname, $provisioned['port']);
         return 0;
     }
 
@@ -397,7 +397,7 @@ TXT;
         if (!$quiet) {
             echo "Created replica: $instance (of $replicaOf)\n";
         }
-        ProdServer::printValues($instance, $dbname, $port, $socket);
+        ProdServer::printValues($instance, $dbname, $port);
         return 0;
     }
 

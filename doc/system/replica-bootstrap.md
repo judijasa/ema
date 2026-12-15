@@ -92,12 +92,11 @@ recover them on the primary host rather than guessing:
   `ema values <primary>` (which prints `DBNAME`).
 - **`<primary-socket>`** is the instance's root socket
   `$EMA_PROD_BASE/<primary>/mysql.sock` (default
-  `/var/lib/mariadb/<primary>/mysql.sock`). Get it with `ema values <primary>`
-  (prints the `[mariadb:<primary>]` section including `MYSQL_UNIX_PORT`), or read the
+  `/var/lib/mariadb/<primary>/mysql.sock`). Read it from the
   `socket =` line in the instance's `/etc/<primary>/my.cnf`.
 - **`<EMA_PROD_BASE>`** (in step 1's `log_bin` path) is the instance base dir,
-  `/var/lib/mariadb` unless overridden with `EMA_PROD_BASE` — the same base
-  that holds the socket above.
+  `/var/lib/mariadb` unless overridden with `EMA_PROD_BASE` (or the
+  `etc/ema.conf` `prod-base` key) — the same base that holds the socket above.
 - **`/srv/backup/<primary>`** is a scratch directory you choose on each host;
   any path works — `<primary>` is just the name, so `/srv/backup/db0` for a
   primary named `db0`.

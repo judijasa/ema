@@ -24,7 +24,7 @@ final class Values extends AbstractCommand
         return <<<'TXT'
 Usage: ema values <instance>
 
-Print the [<instance>] connectivity section (SERVER/PORT/MYSQL_UNIX_PORT/DBNAME)
+Print the [<instance>] connectivity section (SERVER/PORT/DBNAME)
 of an existing prod instance, for recording in the consumer's manual router.ini.
 Recovery helper: the same section `ema create` emits on success.
 
@@ -53,7 +53,7 @@ TXT;
             throw new Error("no port in $conffile");
         }
         $dbname = ProdServer::srvDbnameByName($instance);
-        ProdServer::printValues($instance, $dbname, $port, ProdServer::sock($instance));
+        ProdServer::printValues($instance, $dbname, $port);
         return 0;
     }
 }

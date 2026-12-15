@@ -35,7 +35,7 @@ The transport is decided by instance **presence**, not by configuration:
 
 | `$EMA_PROD_BASE/<db>/` on this host | Connection |
 |---|---|
-| present | the section's endpoint, as on the DB host today: its `MYSQL_UNIX_PORT` socket (`-u root`, unix_socket auth), or its `SERVER`/`PORT` when the section defines no socket; user `DBUSER`, else `$USER` |
+| present | the instance's derived socket `$EMA_PROD_BASE/<db>/mysql.sock` (unix_socket auth); user `DBUSER`, else `$USER` |
 | absent | the section's `SERVER`/`PORT` over TCP, `-u $DBUSER` (required off-host); the password comes from `DBPASS`, else from the client's own sources (see Credentials) |
 
 An instance exists on exactly one host, at `$EMA_PROD_BASE/<db>/` — no other
@@ -106,11 +106,11 @@ there. A socket connection carries no TLS and states nothing, and args after
 
 ## Sections whose instance is elsewhere
 
-A section recorded with a TCP `SERVER`/`PORT` only — the primary's section on
-the replica host, per `doc/system/replica-bootstrap.md` — is reached over TCP
-from any host, including one where a *different* database happens to own that
-name: the socket key it does not carry is the instance's socket, not yours. A
-section that carries `MYSQL_UNIX_PORT` but whose instance is absent is still
+A prod section carries `SERVER`/`PORT` (and `DBNAME`), never a socket key — the
+primary's section on the replica host, per `doc/system/replica-bootstrap.md` —
+and is reached over TCP from any host, including one where a *different*
+database happens to own that name. A section that *does* carry
+`MYSQL_UNIX_PORT` (a sandbox section) but whose instance is absent is still
 reached over TCP, using the same `SERVER`/`PORT` keys.
 
 ## Prerequisites

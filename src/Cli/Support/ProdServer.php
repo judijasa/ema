@@ -18,7 +18,14 @@ final class ProdServer
     public static function base(): string
     {
         $base = getenv('EMA_PROD_BASE');
-        return ($base === false || $base === '') ? '/var/lib/mariadb' : $base;
+        if ($base !== false && $base !== '') {
+            return $base;
+        }
+        $conf = self::hostConfGet('prod-base');
+        if ($conf !== '' && !str_starts_with($conf, '/')) {
+            throw new Error("prod-base '$conf' is not an absolute path (etc/ema.conf)");
+        }
+        return $conf !== '' ? $conf : '/var/lib/mariadb';
     }
 
     public static function routerFile(): string
@@ -473,13 +480,12 @@ final class ProdServer
      * Print the router.ini section shape for a prod instance, for the operator
      * to record in the consumer's manual router.ini.
      */
-    public static function printValues(string $instance, string $dbname, string $port, string $sock): void
+    public static function printValues(string $instance, string $dbname, string $port): void
     {
         echo "\nRecord this section in router.ini:\n\n"
             . "[mariadb:$instance]\n"
             . 'SERVER=' . self::serverAddr() . "\n"
             . "PORT=$port\n"
-            . "MYSQL_UNIX_PORT=$sock\n"
             . "DBNAME=$dbname\n";
     }
 

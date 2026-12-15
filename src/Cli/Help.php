@@ -54,7 +54,8 @@ Environment:
   DBPASS                 Password for DBUSER, forwarded to the client as
                          MYSQL_PWD; unset leaves the password to the client's
                          own sources (MYSQL_PWD, ~/.my.cnf)
-  EMA_PROD_BASE          Prod instance base dir (default: /var/lib/mariadb)
+  EMA_PROD_BASE          Prod instance base dir (default: etc/ema.conf prod-base,
+                         else /var/lib/mariadb)
   EMA_PROD_USER          System user the prod instance runs as (default: mysql)
   EMA_PROD_BIND          Prod instance bind address (default: 0.0.0.0)
   EMA_SERVER             SERVER value emitted for prod sections (default: host overlay IP)

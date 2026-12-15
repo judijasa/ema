@@ -75,6 +75,7 @@ TXT;
             $conn->mariadbArgs();
             $conn->setUser('root');
         } elseif (ProdServer::instanceDirExists($dbname)) {
+            $conn->setSocket(ProdServer::sock($dbname));
             $conn->mariadbArgs();
             $conn->setUser(self::dbUser());
             $conn->forwardDbpass();

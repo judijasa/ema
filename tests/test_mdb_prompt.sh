@@ -24,14 +24,14 @@ printf '%s\n' "$@"
 SH
 chmod +x stubs/mariadb
 
-# A prod section this host owns (its instance dir exists), so `mdb` takes the
-# section's socket as root and needs no DBUSER.
+# A prod section this host owns (its instance dir exists), so `mdb` derives
+# the instance's socket from the base dir (no MYSQL_UNIX_PORT in the section)
+# and needs no DBUSER.
 cat > etc/router.ini <<'INI'
 [mariadb:test]
 SERVER=localhost
 PORT=3306
 DBNAME=test
-MYSQL_UNIX_PORT=/tmp/ema-test.sock
 INI
 
 check_cli() {
@@ -42,6 +42,8 @@ check_cli() {
         || fail "ema mdb test failed"
     grep -Fxq -- '--prompt=test> ' <<<"$out" \
         || fail "instance prompt arg missing (client argv: $out)"
+    grep -Fxq -- "--socket=$FIXTURE/prod/test/mysql.sock" <<<"$out" \
+        || fail "derived socket arg missing (client argv: $out)"
 }
 
 check_cli "$EMA"
